@@ -6,13 +6,16 @@ from PySide6.QtGui import (
     QPixmap, QFont, QFontMetricsF, QRegion
 )
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import QGraphicsView, QGraphicsScene, QGraphicsPixmapItem
+from PySide6.QtWidgets import (
+    QGraphicsView, QGraphicsScene, QGraphicsPixmapItem, QGraphicsItem,
+    QFrame, QVBoxLayout, QHBoxLayout, QLabel
+)
 
 from navigation import ROOT
 from ui.label_layout import SCALE, shop_regions, fit_label, pixel_box
 from ui.styles import (
     ACCENT, PLAYER_COLOR, DEST_COLOR, CONNECTOR_COLOR,
-    EXIT_COLOR, GRAPH_COLOR, apply_card_shadow
+    EXIT_COLOR, GRAPH_COLOR
 )
 
 
@@ -22,11 +25,12 @@ class MapView(QGraphicsView):
         self.window = window
         self.setScene(QGraphicsScene(self))
         self.setRenderHint(QPainter.RenderHint.Antialiasing)
+        self.setViewportUpdateMode(QGraphicsView.ViewportUpdateMode.SmartViewportUpdate)
+        self.setOptimizationFlag(QGraphicsView.OptimizationFlag.DontAdjustForAntialiasing, True)
         self.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
         self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setAccessibleName('Mall map. Arrow keys or WASD to move; drag to pan; wheel to zoom.')
-        apply_card_shadow(self, blur=14, y_offset=3, alpha=16)
         self.keys = set()
         self.overlay = []
         self.floor_items = {}
@@ -37,7 +41,66 @@ class MapView(QGraphicsView):
         self.player_halo_item = None
         self.buffer_item = None
         self.svg = None
+
+        self._init_legend()
         self.load_floor('ground')
+
+    def _init_legend(self) -> None:
+        self.legend_card = QFrame(self)
+        self.legend_card.setObjectName('legend_card')
+        layout = QVBoxLayout(self.legend_card)
+        layout.setContentsMargins(12, 10, 14, 10)
+        layout.setSpacing(6)
+
+        header = QLabel('MAP LEGEND')
+        header.setObjectName('heading')
+        layout.addWidget(header)
+
+        entries = [
+            (PLAYER_COLOR, 'You (Player)', False),
+            (ACCENT, 'Walking route', False),
+            (DEST_COLOR, 'Destination', False),
+            (CONNECTOR_COLOR, 'Lift / Escalator', False),
+            (EXIT_COLOR, 'Exit', False),
+            ('#37474F', 'Store entrance', False),
+            (ACCENT, 'Search radius', True),
+        ]
+        for color, text, ring_only in entries:
+            row = QHBoxLayout()
+            row.setSpacing(8)
+            dot = QLabel()
+            dot.setFixedSize(12, 12)
+            if ring_only:
+                dot.setStyleSheet(
+                    f'background: rgba(0, 151, 167, 25); border: 2px solid {color}; border-radius: 6px;'
+                )
+            else:
+                dot.setStyleSheet(f'background: {color}; border: 1.5px solid #FFFFFF; border-radius: 6px;')
+            lbl = QLabel(text)
+            lbl.setObjectName('caption')
+            row.addWidget(dot)
+            row.addWidget(lbl)
+            row.addStretch()
+            layout.addLayout(row)
+
+        self.legend_card.adjustSize()
+        self.legend_card.setVisible(False)
+
+    def set_legend_visible(self, visible: bool) -> None:
+        self.legend_card.setVisible(visible)
+        self._position_legend()
+
+    def _position_legend(self) -> None:
+        if not hasattr(self, 'legend_card'):
+            return
+        margin = 14
+        x = max(margin, self.width() - self.legend_card.width() - margin)
+        y = max(margin, self.height() - self.legend_card.height() - margin)
+        self.legend_card.move(x, y)
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._position_legend()
 
     # =========================================================================
     # Floor Rendering and Label Layout
@@ -75,6 +138,7 @@ class MapView(QGraphicsView):
             item = QGraphicsPixmapItem(QPixmap.fromImage(image))
             item.setScale(0.1)
             item.setTransformationMode(Qt.TransformationMode.SmoothTransformation)
+            item.setCacheMode(QGraphicsItem.CacheMode.DeviceCoordinateCache)
             self.scene().addItem(item)
             self.floor_items[floor] = item
 
@@ -108,6 +172,7 @@ class MapView(QGraphicsView):
             outline = QGraphicsPixmapItem(QPixmap.fromImage(image))
             outline.setScale(0.1)
             outline.setTransformationMode(Qt.TransformationMode.SmoothTransformation)
+            outline.setCacheMode(QGraphicsItem.CacheMode.DeviceCoordinateCache)
             outline.setZValue(0.1)
             self.scene().addItem(outline)
             self.structure_items[floor] = outline
@@ -122,9 +187,9 @@ class MapView(QGraphicsView):
 
         # Soft halo under the player silhouette for clear visibility
         halo_color = QColor(PLAYER_COLOR)
-        halo_color.setAlpha(42)
+        halo_color.setAlpha(45)
         self.player_halo_item = self.scene().addEllipse(
-            QRectF(-2.6, -2.6, 5.2, 5.2), QPen(Qt.PenStyle.NoPen), QBrush(halo_color)
+            QRectF(-3.4, -3.4, 6.8, 6.8), QPen(Qt.PenStyle.NoPen), QBrush(halo_color)
         )
         self.player_halo_item.setZValue(9)
 
@@ -143,16 +208,17 @@ class MapView(QGraphicsView):
             part.addRoundedRect(QRectF(x, y, width, height), radius, radius)
             person = person.united(part)
         self.player_item = self.scene().addPath(
-            person, QPen(QColor('white'), 0.22), QBrush(QColor(PLAYER_COLOR))
+            person, QPen(QColor('white'), 0.25), QBrush(QColor(PLAYER_COLOR))
         )
+        self.player_item.setScale(1.25)
         self.player_item.setToolTip('You are here (simulated)')
         self.player_item.setZValue(10)
 
         brush = QColor(ACCENT)
         brush.setAlpha(20)
         pen_color = QColor(ACCENT)
-        pen_color.setAlpha(180)
-        self.buffer_item = self.scene().addEllipse(QRectF(), QPen(pen_color, 0.4), QBrush(brush))
+        pen_color.setAlpha(185)
+        self.buffer_item = self.scene().addEllipse(QRectF(), QPen(pen_color, 0.45), QBrush(brush))
         self.buffer_item.setZValue(1)
 
         self.setSceneRect(QRectF(0, 0, 420, 300))
@@ -266,10 +332,9 @@ class MapView(QGraphicsView):
         self.overlay.append(item)
 
     def marker(self, xy: tuple, color: str, size: float, tooltip: str) -> None:
-        # Soft outer ring behind the marker dot
         ring_color = QColor(color)
-        ring_color.setAlpha(45)
-        ring_size = size * 1.6
+        ring_color.setAlpha(48)
+        ring_size = size * 1.55
         ring = self.scene().addEllipse(
             xy[0] - ring_size, xy[1] - ring_size, ring_size * 2, ring_size * 2,
             QPen(Qt.PenStyle.NoPen), QBrush(ring_color)
@@ -279,7 +344,7 @@ class MapView(QGraphicsView):
 
         item = self.scene().addEllipse(
             xy[0] - size, xy[1] - size, size * 2, size * 2,
-            QPen(QColor('white'), 0.55), QBrush(QColor(color))
+            QPen(QColor('white'), 0.65), QBrush(QColor(color))
         )
         item.setToolTip(tooltip)
         item.setZValue(8)
@@ -303,12 +368,12 @@ class MapView(QGraphicsView):
             for node_id in set(w.model.data['entrances'].values()):
                 node = w.model.nodes[node_id]
                 if node['floor'] == floor:
-                    shop_points.addEllipse(QPointF(*node['xy']), 0.85, 0.85)
-            pen = QPen(QColor(GRAPH_COLOR), 0.55)
+                    shop_points.addEllipse(QPointF(*node['xy']), 1.2, 1.2)
+            pen = QPen(QColor(GRAPH_COLOR), 0.6)
             pen.setCapStyle(Qt.PenCapStyle.RoundCap)
             self.network_item = self.scene().addPath(network_path, pen)
             points_item = self.scene().addPath(
-                shop_points, QPen(QColor('#37474F'), 0.5), QBrush(QColor('#37474F'))
+                shop_points, QPen(QColor('#37474F'), 0.55), QBrush(QColor('#37474F'))
             )
             points_item.setParentItem(self.network_item)
 
@@ -318,24 +383,24 @@ class MapView(QGraphicsView):
 
         if path:
             if w.player.floor == floor:
-                self.line([w.player.xy, w.model.nodes[path[0]]['xy']], ACCENT, 1.5)
+                self.line([w.player.xy, w.model.nodes[path[0]]['xy']], ACCENT, 1.65)
             for a, b in zip(path, path[1:]):
                 na, nb = w.model.nodes[a], w.model.nodes[b]
                 if na['floor'] == nb['floor'] == floor:
-                    self.line([na['xy'], nb['xy']], ACCENT, 1.5)
+                    self.line([na['xy'], nb['xy']], ACCENT, 1.65)
 
         for place in w.model.places:
             if place.category == 'Exit' and place.floor == floor:
-                self.marker(place.xy, EXIT_COLOR, 1.45, place.title)
+                self.marker(place.xy, EXIT_COLOR, 2.2, place.title)
 
         if w.destination and w.destination.floor == floor:
             xy = w.model.nodes[w.destination.entrance]['xy'] if w.destination.entrance else w.destination.xy
-            self.marker(xy, DEST_COLOR, 2.0, 'Destination: ' + w.destination.title)
+            self.marker(xy, DEST_COLOR, 2.8, 'Destination: ' + w.destination.title)
 
         for c in w.model.data['connectors']:
             for node in [c['a'], c['b']]:
                 if w.model.nodes[node]['floor'] == floor:
-                    self.marker(w.model.nodes[node]['xy'], CONNECTOR_COLOR, 1.45, c['name'])
+                    self.marker(w.model.nodes[node]['xy'], CONNECTOR_COLOR, 2.2, c['name'])
 
         self.update_player()
         self.apply_visibility()
