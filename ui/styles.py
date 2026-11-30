@@ -61,17 +61,17 @@ class UnderlineItemDelegate(QStyledItemDelegate):
 
     def sizeHint(self, option, index) -> QSize:
         size = super().sizeHint(option, index)
-        return QSize(size.width() + 16, max(size.height() + 10, 32))
+        return QSize(size.width() + 16, max(size.height() + 6, 28))
 
     def paint(self, painter, option, index) -> None:
         painter.save()
         hovered = bool(option.state & (QStyle.StateFlag.State_MouseOver | QStyle.StateFlag.State_Selected))
         painter.setPen(QColor(ACCENT if hovered else TEXT_PRIMARY))
-        text_rect = option.rect.adjusted(8, 0, -8, -3)
+        text_rect = option.rect.adjusted(8, 0, -8, -2)
         painter.drawText(text_rect, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, str(index.data()))
         if hovered:
             painter.setPen(QPen(QColor(ACCENT), 2))
-            y = option.rect.bottom() - 3
+            y = option.rect.bottom() - 2
             painter.drawLine(option.rect.left() + 8, y, option.rect.right() - 8, y)
         painter.restore()
 
@@ -88,8 +88,9 @@ def style_combo(combo) -> None:
     )
     popup.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
     popup.setStyleSheet('background: transparent; border: none;')
+    combo.view().setSpacing(0)
     combo.view().setStyleSheet(
-        f'background: {SURFACE}; border: 1px solid {BORDER}; border-radius: 10px; padding: 4px 6px;'
+        f'background: {SURFACE}; border: 1px solid {BORDER}; border-radius: 10px; padding: 6px 6px 2px 6px;'
     )
 
 
