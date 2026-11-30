@@ -1,5 +1,5 @@
 from pathlib import Path
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QSize
 from PySide6.QtGui import QColor, QPen
 from PySide6.QtWidgets import QGraphicsDropShadowEffect, QStyle, QStyledItemDelegate, QWidget
 
@@ -59,15 +59,19 @@ def apply_card_shadow(
 class UnderlineItemDelegate(QStyledItemDelegate):
     """Draw QComboBox popup items with a clean bottom underline on hover/selection instead of a box."""
 
+    def sizeHint(self, option, index) -> QSize:
+        size = super().sizeHint(option, index)
+        return QSize(size.width() + 16, max(size.height() + 10, 32))
+
     def paint(self, painter, option, index) -> None:
         painter.save()
         hovered = bool(option.state & (QStyle.StateFlag.State_MouseOver | QStyle.StateFlag.State_Selected))
         painter.setPen(QColor(ACCENT if hovered else TEXT_PRIMARY))
-        text_rect = option.rect.adjusted(8, 0, -8, 0)
+        text_rect = option.rect.adjusted(8, 0, -8, -3)
         painter.drawText(text_rect, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, str(index.data()))
         if hovered:
             painter.setPen(QPen(QColor(ACCENT), 2))
-            y = option.rect.bottom() - 1
+            y = option.rect.bottom() - 3
             painter.drawLine(option.rect.left() + 8, y, option.rect.right() - 8, y)
         painter.restore()
 
