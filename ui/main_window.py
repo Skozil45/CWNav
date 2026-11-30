@@ -3,7 +3,7 @@ from PySide6.QtCore import Qt, QTimer, QSize
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel,
-    QPushButton, QComboBox, QDoubleSpinBox, QSplitter, QCheckBox,
+    QPushButton, QComboBox, QDoubleSpinBox, QCheckBox,
     QListWidgetItem, QApplication, QFrame
 )
 
@@ -12,7 +12,7 @@ from ui.map_view import MapView
 from ui.sidebar_panel import SidebarPanel
 from ui.styles import (
     ZOOM_IN_ICON, ZOOM_OUT_ICON, RESET_ICON,
-    apply_card_shadow
+    UnderlineItemDelegate, apply_card_shadow
 )
 
 
@@ -63,17 +63,14 @@ class Window(QMainWindow):
         layout.setContentsMargins(18, 16, 18, 16)
         layout.setSpacing(14)
 
-        splitter = QSplitter()
-        layout.addWidget(splitter, 1)
-
-        # Left Rail + Collapsible Mode Drawer
+        # Left Rail + Collapsible Mode Drawer (direct layout so map expands when closed)
         self.sidebar = SidebarPanel(self)
-        splitter.addWidget(self.sidebar)
+        layout.addWidget(self.sidebar)
 
         # Right Map Workspace
         map_panel = QWidget()
         map_layout = QVBoxLayout(map_panel)
-        map_layout.setContentsMargins(4, 0, 0, 0)
+        map_layout.setContentsMargins(0, 0, 0, 0)
         map_layout.setSpacing(10)
 
         # Workspace Header (Mall Title + Route Preference)
@@ -89,6 +86,8 @@ class Window(QMainWindow):
         transport_label = QLabel('Route')
         transport_label.setObjectName('caption')
         self.transport = QComboBox()
+        self.transport.setItemDelegate(UnderlineItemDelegate(self.transport))
+        self.transport.view().setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.transport.addItems(['Any connection', 'Lifts only', 'Escalators only'])
         self.transport.setAccessibleName('Route transport preference')
         transport_label.setBuddy(self.transport)
@@ -107,12 +106,14 @@ class Window(QMainWindow):
         toolbar.setSpacing(10)
 
         self.floor = QComboBox()
+        self.floor.setItemDelegate(UnderlineItemDelegate(self.floor))
+        self.floor.view().setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.floor.addItems(list(FLOORS.values()))
         self.floor.setAccessibleName('Viewed floor; does not move player')
         self.floor.currentIndexChanged.connect(self.change_floor)
         toolbar.addWidget(self.floor)
 
-        follow = QPushButton('Follow player')
+        follow = QPushButton('Go to Player')
         follow.clicked.connect(self.show_player)
         toolbar.addWidget(follow)
 
@@ -150,6 +151,7 @@ class Window(QMainWindow):
             btn.setObjectName('icon_btn')
             btn.setIcon(QIcon(icon_path))
             btn.setIconSize(QSize(20, 20))
+            btn.setFixedSize(34, 34)
             btn.setToolTip(tooltip)
             btn.setAccessibleName(tooltip)
             btn.clicked.connect(action)
@@ -171,7 +173,7 @@ class Window(QMainWindow):
         speed_label = QLabel('Speed')
         speed_label.setObjectName('caption')
         self.speed = QDoubleSpinBox()
-        self.speed.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.speed.lineEdit().setTextMargins(8, 0, 0, 0)
         self.speed.setRange(0.5, 20.0)
         self.speed.setSingleStep(0.5)
         self.speed.setDecimals(1)
@@ -184,9 +186,7 @@ class Window(QMainWindow):
 
         map_layout.addLayout(action_row)
 
-        splitter.addWidget(map_panel)
-        splitter.setStretchFactor(0, 0)
-        splitter.setStretchFactor(1, 1)
+        layout.addWidget(map_panel, 1)
         self.setCentralWidget(root)
 
     # =========================================================================
