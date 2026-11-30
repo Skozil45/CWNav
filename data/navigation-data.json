@@ -4,7 +4,7 @@
   "scale_note": "Illustrative 1 meter per SVG unit only. Replace with measured distance / SVG distance before claiming real meters.",
   "network_type": "shared_corridor_rails",
   "mapping_note": "Single shared corridor-centerline rail network from thinned walkable masks. Destination branches join existing rails on first contact; Dijkstra and player movement reuse these fixed LineStrings. Entrances, connector pairs, costs and directionality are inferred, not surveyed.",
-  "start": "g0",
+  "start": "ground-east-exit-approach",
   "nodes": {
     "g-fore": {
       "floor": "ground",
