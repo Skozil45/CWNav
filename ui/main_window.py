@@ -3,12 +3,13 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel,
     QPushButton, QComboBox, QDoubleSpinBox, QSplitter, QCheckBox,
-    QScrollArea, QAbstractSpinBox, QListWidgetItem, QApplication
+    QScrollArea, QListWidgetItem, QApplication, QFrame
 )
 
 from navigation import FLOORS, Model, Player
 from ui.map_view import MapView
 from ui.sidebar_panel import SidebarPanel
+from ui.styles import apply_card_shadow
 
 
 class Window(QMainWindow):
@@ -55,14 +56,20 @@ class Window(QMainWindow):
     def _init_ui(self) -> None:
         root = QWidget()
         layout = QVBoxLayout(root)
-        layout.setContentsMargins(18, 14, 18, 12)
+        layout.setContentsMargins(20, 14, 20, 14)
+        layout.setSpacing(12)
 
         header = QHBoxLayout()
+        header.setSpacing(12)
         title = QLabel('CWNav')
         title.setObjectName('title')
         header.addWidget(title)
+        subtitle = QLabel('Ciputra World Surabaya')
+        subtitle.setObjectName('subtitle')
+        header.addWidget(subtitle, 0, Qt.AlignmentFlag.AlignVCenter)
         header.addStretch()
         transport_label = QLabel('Route preference')
+        transport_label.setObjectName('caption')
         self.transport = QComboBox()
         self.transport.addItems(['Any floor connection', 'Lifts only', 'Escalators only'])
         self.transport.setAccessibleName('Route transport preference')
@@ -82,15 +89,22 @@ class Window(QMainWindow):
         # Reserve scrollbar width so expanding sections cannot reflow those above.
         scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
         scroll.setWidget(self.sidebar)
-        scroll.setMinimumWidth(280)
+        scroll.setMinimumWidth(310)
         splitter.addWidget(scroll)
 
         # Map display panel
         map_panel = QWidget()
         map_layout = QVBoxLayout(map_panel)
-        map_layout.setContentsMargins(8, 8, 0, 0)
+        map_layout.setContentsMargins(10, 4, 4, 4)
+        map_layout.setSpacing(10)
 
-        toolbar = QHBoxLayout()
+        toolbar_card = QFrame()
+        toolbar_card.setObjectName('toolbar_card')
+        apply_card_shadow(toolbar_card, blur=10, y_offset=2, alpha=14)
+        toolbar = QHBoxLayout(toolbar_card)
+        toolbar.setContentsMargins(12, 8, 12, 8)
+        toolbar.setSpacing(10)
+
         self.floor = QComboBox()
         self.floor.addItems(list(FLOORS.values()))
         self.floor.setAccessibleName('Viewed floor; does not move player')
@@ -123,9 +137,10 @@ class Window(QMainWindow):
             btn.clicked.connect(action)
             toolbar.addWidget(btn)
 
-        map_layout.addLayout(toolbar)
+        map_layout.addWidget(toolbar_card)
 
         self.position_label = self._label('')
+        self.position_label.setObjectName('caption')
         map_layout.addWidget(self.position_label)
 
         map_layout.addWidget(self.view, 1)
@@ -135,11 +150,13 @@ class Window(QMainWindow):
         action_row.setSpacing(12)
 
         self.cross = QPushButton('Use floor connection (E)')
+        self.cross.setObjectName('primary_btn')
         self.cross.clicked.connect(self.transition)
         action_row.addWidget(self.cross)
         action_row.addStretch()
 
         speed_label = QLabel('Movement speed')
+        speed_label.setObjectName('caption')
         self.speed = QDoubleSpinBox()
         self.speed.setRange(0.5, 12)
         self.speed.setSingleStep(0.5)
@@ -154,13 +171,15 @@ class Window(QMainWindow):
         map_layout.addLayout(action_row)
 
         # Tutorial text with pipe separators
-        map_layout.addWidget(self._label(
+        legend = self._label(
             'WASD / arrows to walk | Drag to pan | Scroll to zoom | E: change floor within 3 m along walkway\n'
-            'Red: player | Teal: route | Rust: destination | Purple: floor connector'
-        ))
+            'Red: player | Teal: route | Orange: destination | Purple: floor connector'
+        )
+        legend.setObjectName('caption')
+        map_layout.addWidget(legend)
 
         splitter.addWidget(map_panel)
-        splitter.setSizes([330, 1000])
+        splitter.setSizes([350, 990])
         self.setCentralWidget(root)
 
     def _label(self, text: str) -> QLabel:
