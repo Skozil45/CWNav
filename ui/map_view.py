@@ -25,12 +25,14 @@ class MapView(QGraphicsView):
         self.window = window
         self.setScene(QGraphicsScene(self))
         self.setRenderHint(QPainter.RenderHint.Antialiasing)
-        self.setViewportUpdateMode(QGraphicsView.ViewportUpdateMode.SmartViewportUpdate)
+        self.setViewportUpdateMode(QGraphicsView.ViewportUpdateMode.BoundingRectViewportUpdate)
         self.setOptimizationFlag(QGraphicsView.OptimizationFlag.DontAdjustForAntialiasing, True)
+        self.setOptimizationFlag(QGraphicsView.OptimizationFlag.DontSavePainterState, True)
         self.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
         self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setAccessibleName('Mall map. Arrow keys or WASD to move; drag to pan; wheel to zoom.')
+        self._init_grid_background()
         self.keys = set()
         self.overlay = []
         self.floor_items = {}
@@ -46,6 +48,17 @@ class MapView(QGraphicsView):
         # Preload both floors up front while the splash screen is visible
         self.load_floor('first')
         self.load_floor('ground')
+
+    def _init_grid_background(self) -> None:
+        """Create a pre-rendered 20x20 tile brush for fast zero-lag grid rendering."""
+        tile = QPixmap(20, 20)
+        tile.fill(QColor('#E6EBEF'))
+        painter = QPainter(tile)
+        painter.setPen(QColor('#D7DFE5'))
+        painter.drawLine(0, 0, 20, 0)
+        painter.drawLine(0, 0, 0, 20)
+        painter.end()
+        self.setBackgroundBrush(QBrush(tile))
 
     def _init_overlays(self) -> None:
         # 1. Floating Coordinates Pill (top-left, ON by default)
@@ -147,23 +160,7 @@ class MapView(QGraphicsView):
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
-        path = QPainterPath()
-        path.addRoundedRect(QRectF(self.viewport().rect()), 13, 13)
-        self.viewport().setMask(QRegion(path.toFillPolygon().toPolygon()))
         self._position_overlays()
-
-    def drawBackground(self, painter: QPainter, rect: QRectF) -> None:
-        painter.fillRect(rect, QColor('#E6EBEF'))
-        step = 20
-        left = int(rect.left()) - (int(rect.left()) % step)
-        top = int(rect.top()) - (int(rect.top()) % step)
-        pen = QPen(QColor('#D7DFE5'), 1)
-        pen.setCosmetic(True)
-        painter.setPen(pen)
-        for x in range(left, int(rect.right()) + step, step):
-            painter.drawLine(x, int(rect.top()), x, int(rect.bottom()) + 1)
-        for y in range(top, int(rect.bottom()) + step, step):
-            painter.drawLine(int(rect.left()), y, int(rect.right()) + 1, y)
 
     # =========================================================================
     # Floor Rendering and Label Layout
@@ -191,17 +188,16 @@ class MapView(QGraphicsView):
             if not renderer.isValid():
                 raise ValueError(f'Invalid SVG: {filename}')
 
-            image = QImage(4200, 3000, QImage.Format.Format_ARGB32_Premultiplied)
+            image = QImage(2100, 1500, QImage.Format.Format_ARGB32_Premultiplied)
             image.fill(Qt.GlobalColor.transparent)
             painter = QPainter(image)
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-            renderer.render(painter, QRectF(0, 0, 4200, 3000))
+            renderer.render(painter, QRectF(0, 0, 2100, 1500))
             painter.end()
 
             item = QGraphicsPixmapItem(QPixmap.fromImage(image))
-            item.setScale(0.1)
-            item.setTransformationMode(Qt.TransformationMode.SmoothTransformation)
-            item.setCacheMode(QGraphicsItem.CacheMode.DeviceCoordinateCache)
+            item.setScale(0.2)
+            item.setTransformationMode(Qt.TransformationMode.FastTransformation)
             self.scene().addItem(item)
             self.floor_items[floor] = item
 
@@ -229,13 +225,12 @@ class MapView(QGraphicsView):
             renderer = QSvgRenderer(ET.tostring(structure))
             image.fill(Qt.GlobalColor.transparent)
             painter = QPainter(image)
-            renderer.render(painter, QRectF(0, 0, 4200, 3000))
+            renderer.render(painter, QRectF(0, 0, 2100, 1500))
             painter.end()
 
             outline = QGraphicsPixmapItem(QPixmap.fromImage(image))
-            outline.setScale(0.1)
-            outline.setTransformationMode(Qt.TransformationMode.SmoothTransformation)
-            outline.setCacheMode(QGraphicsItem.CacheMode.DeviceCoordinateCache)
+            outline.setScale(0.2)
+            outline.setTransformationMode(Qt.TransformationMode.FastTransformation)
             outline.setZValue(0.1)
             self.scene().addItem(outline)
             self.structure_items[floor] = outline
@@ -315,8 +310,8 @@ class MapView(QGraphicsView):
             label.setToolTip(title + (f'\nUnit {units}' if units else '') + '\nPosition inferred from the source map and directory')
             samples = [
                 artwork.pixelColor(
-                    max(0, min(artwork.width() - 1, int((center.x() + dx) * 10))),
-                    max(0, min(artwork.height() - 1, int((center.y() + dy) * 10)))
+                    max(0, min(artwork.width() - 1, int((center.x() + dx) * 5))),
+                    max(0, min(artwork.height() - 1, int((center.y() + dy) * 5)))
                 ).lightnessF()
                 for dx, dy in ((0, 0), (-1, -1), (1, 1), (-1, 1), (1, -1))
             ]
