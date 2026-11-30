@@ -337,8 +337,8 @@ class Player:
             key=lambda x: x[1]
         )
 
-    def nearest_place(self, category: str) -> tuple[Place | None, float]:
-        """Choose the reachable destination with the shortest Dijkstra route."""
+    def nearest_places(self, category: str) -> list[tuple[float, Place]]:
+        """Return all reachable destinations in category sorted from nearest to farthest."""
         if category not in CATEGORIES:
             raise ValueError('Unknown facility category')
         candidates = []
@@ -348,9 +348,15 @@ class Player:
             path, distance = self.route(place.entrance)
             if path and math.isfinite(distance):
                 candidates.append((distance, place.title, place.id, place))
-        if not candidates:
+        candidates.sort(key=lambda row: (row[0], row[1], row[2]))
+        return [(distance, place) for distance, _, _, place in candidates]
+
+    def nearest_place(self, category: str) -> tuple[Place | None, float]:
+        """Choose the reachable destination with the shortest Dijkstra route."""
+        ranked = self.nearest_places(category)
+        if not ranked:
             return None, math.inf
-        distance, _, _, place = min(candidates)
+        distance, place = ranked[0]
         return place, distance
 
     def connector(self) -> dict | None:
