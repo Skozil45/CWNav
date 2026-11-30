@@ -4,7 +4,6 @@ from PySide6.QtWidgets import QGraphicsDropShadowEffect, QWidget
 
 ASSETS_DIR = Path(__file__).resolve().parent / 'assets'
 LOGO_ICON = (ASSETS_DIR / 'cwnav_logo.svg').as_posix()
-CIPUTRA_LOGO_ICON = (ASSETS_DIR / 'ciputra_logo.svg').as_posix()
 CHECK_ICON = (ASSETS_DIR / 'check.svg').as_posix()
 ARROW_DOWN_ICON = (ASSETS_DIR / 'arrow_down.svg').as_posix()
 ARROW_UP_ICON = (ASSETS_DIR / 'arrow_up.svg').as_posix()
@@ -113,9 +112,10 @@ QFrame#legend_card, QFrame#coord_pill, QFrame#notif_banner {{
     border-radius: 10px;
 }}
 
-/* Typography (non-bold titles as requested) */
+/* Typography: strictly 2 weights (400 normal, 500 medium) */
 QLabel {{
     background: transparent;
+    font-weight: 400;
 }}
 QLabel#mall_title {{
     font-size: 18px;
@@ -128,21 +128,22 @@ QLabel#section_title {{
     color: {TEXT_PRIMARY};
 }}
 QLabel#heading {{
-    font-size: 11px;
-    font-weight: 600;
+    font-size: 13px;
+    font-weight: 500;
     color: {ACCENT_TEXT};
-    letter-spacing: 0.5px;
 }}
 QLabel#caption {{
     font-size: 12px;
+    font-weight: 400;
     color: {TEXT_SECONDARY};
 }}
 QLabel#route_box {{
     background: {SURFACE};
     border: 1px solid {CARD_BORDER};
     border-radius: 9px;
-    padding: 8px 12px;
+    padding: 9px 12px;
     color: {TEXT_PRIMARY};
+    font-weight: 400;
 }}
 
 /* Buttons */
@@ -173,13 +174,28 @@ QPushButton#icon_btn {{
     background: {SURFACE};
     border: 1px solid {BORDER};
     border-radius: 9px;
-    padding: 4px;
-    min-width: 28px;
-    min-height: 28px;
+    padding: 5px;
+    min-width: 32px;
+    min-height: 32px;
 }}
 QPushButton#icon_btn:hover {{
     background: {ACCENT_TINT};
     border-color: {ACCENT};
+}}
+
+QPushButton#link_btn {{
+    background: transparent;
+    border: none;
+    padding: 2px 4px;
+    min-height: 16px;
+    color: {ACCENT_TEXT};
+    font-size: 12px;
+    font-weight: 500;
+    text-align: left;
+}}
+QPushButton#link_btn:hover {{
+    color: {ACCENT_DEEP};
+    text-decoration: underline;
 }}
 
 QPushButton#close_btn {{
@@ -189,7 +205,7 @@ QPushButton#close_btn {{
     padding: 2px 6px;
     min-height: 16px;
     color: {TEXT_SECONDARY};
-    font-weight: 600;
+    font-weight: 500;
 }}
 QPushButton#close_btn:hover {{
     background: #ECEFF1;
@@ -372,7 +388,7 @@ QListWidget::item:selected {{
 QLabel#near_header {{
     background: #EAF2F5;
     color: {TEXT_PRIMARY};
-    font-weight: 600;
+    font-weight: 400;
     font-size: 12px;
     padding: 7px 12px;
     border-top-left-radius: 10px;
