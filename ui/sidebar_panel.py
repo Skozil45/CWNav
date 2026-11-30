@@ -4,7 +4,7 @@ from PySide6.QtSvgWidgets import QSvgWidget
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit,
     QListWidget, QPushButton, QComboBox, QSpinBox, QToolButton,
-    QSizePolicy, QFrame, QStackedWidget, QButtonGroup
+    QSizePolicy, QFrame, QStackedWidget
 )
 from navigation import CATEGORIES
 from ui.styles import (
@@ -14,63 +14,73 @@ from ui.styles import (
 
 
 class SidebarPanel(QWidget):
-    """Left navigation rail + clean mode-switched drawer + contextual route banner."""
+    """Unified attached rail + toggleable drawer (closed by default)."""
+
+    RAIL_WIDTH = 62
+    OPEN_WIDTH = 344
 
     def __init__(self, window):
         super().__init__()
         self.window = window
+        self.active_tab: int | None = None
 
-        root = QHBoxLayout(self)
-        root.setContentsMargins(0, 0, 4, 0)
-        root.setSpacing(12)
+        outer = QHBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+
+        # Unified shell so the teal rail and white drawer stick together seamlessly
+        self.shell = QFrame()
+        self.shell.setObjectName('sidebar_shell')
+        apply_card_shadow(self.shell, blur=14, y_offset=2, alpha=18)
+        shell_layout = QHBoxLayout(self.shell)
+        shell_layout.setContentsMargins(0, 0, 0, 0)
+        shell_layout.setSpacing(0)
 
         # ---------------------------------------------------------------------
-        # 1. Left Cyan Navigation Rail
+        # 1. Left Ocean-Teal Navigation Rail
         # ---------------------------------------------------------------------
         rail = QFrame()
         rail.setObjectName('nav_rail')
-        rail.setFixedWidth(72)
-        apply_card_shadow(rail, blur=16, y_offset=4, alpha=24)
+        rail.setFixedWidth(self.RAIL_WIDTH)
 
         rail_layout = QVBoxLayout(rail)
-        rail_layout.setContentsMargins(8, 14, 8, 14)
-        rail_layout.setSpacing(10)
+        rail_layout.setContentsMargins(6, 12, 6, 12)
+        rail_layout.setSpacing(8)
 
         logo = QSvgWidget(LOGO_ICON)
-        logo.setFixedSize(42, 42)
+        logo.setFixedSize(38, 38)
         logo.setToolTip('CWNav Indoor Navigation')
         logo.setStyleSheet('background: transparent;')
         rail_layout.addWidget(logo, 0, Qt.AlignmentFlag.AlignHCenter)
-        rail_layout.addSpacing(8)
+        rail_layout.addSpacing(6)
 
-        self.rail_group = QButtonGroup(self)
-        self.rail_group.setExclusive(True)
+        self.btn_search = self._rail_button('Search', SEARCH_ICON)
+        self.btn_nearest = self._rail_button('Nearest', NEAREST_ICON)
+        self.btn_nearby = self._rail_button('Nearby', NEARBY_ICON)
+        self.rail_buttons = [self.btn_search, self.btn_nearest, self.btn_nearby]
 
-        self.btn_search = self._rail_button('Search', SEARCH_ICON, True)
-        self.btn_nearest = self._rail_button('Nearest', NEAREST_ICON, False)
-        self.btn_nearby = self._rail_button('Nearby', NEARBY_ICON, False)
-
-        for index, btn in enumerate((self.btn_search, self.btn_nearest, self.btn_nearby)):
-            self.rail_group.addButton(btn, index)
+        for index, btn in enumerate(self.rail_buttons):
+            btn.clicked.connect(lambda _checked=False, idx=index: self.toggle_tab(idx))
             rail_layout.addWidget(btn)
 
         rail_layout.addStretch()
-        root.addWidget(rail)
+        shell_layout.addWidget(rail)
 
         # ---------------------------------------------------------------------
-        # 2. Right Drawer Column (Contextual Route Banner + Active Mode Card)
+        # 2. Attached Drawer Panel (collapsed by default)
         # ---------------------------------------------------------------------
-        drawer = QVBoxLayout()
-        drawer.setContentsMargins(0, 0, 0, 0)
-        drawer.setSpacing(12)
+        self.drawer_widget = QWidget()
+        self.drawer_widget.setStyleSheet('background: transparent;')
+        drawer = QVBoxLayout(self.drawer_widget)
+        drawer.setContentsMargins(12, 12, 12, 12)
+        drawer.setSpacing(10)
 
         # Contextual Route Card (hidden until a destination is chosen)
         self.route_card = QFrame()
         self.route_card.setObjectName('route_card')
-        apply_card_shadow(self.route_card)
         route_layout = QVBoxLayout(self.route_card)
-        route_layout.setContentsMargins(14, 12, 14, 12)
-        route_layout.setSpacing(8)
+        route_layout.setContentsMargins(12, 10, 12, 10)
+        route_layout.setSpacing(6)
 
         route_header = QHBoxLayout()
         route_header.setContentsMargins(0, 0, 0, 0)
@@ -89,18 +99,9 @@ class SidebarPanel(QWidget):
         self.route_card.setVisible(False)
         drawer.addWidget(self.route_card)
 
-        # Main Mode Card
-        main_card = QFrame()
-        main_card.setObjectName('card')
-        apply_card_shadow(main_card)
-        main_card_layout = QVBoxLayout(main_card)
-        main_card_layout.setContentsMargins(14, 14, 14, 14)
-        main_card_layout.setSpacing(10)
-
         self.pages = QStackedWidget()
         self.pages.setStyleSheet('background: transparent;')
-        main_card_layout.addWidget(self.pages)
-        drawer.addWidget(main_card, 1)
+        drawer.addWidget(self.pages, 1)
 
         # Page 0: Search Stores & Facilities
         search_page = QWidget()
@@ -127,7 +128,7 @@ class SidebarPanel(QWidget):
         nearest_page.setStyleSheet('background: transparent;')
         np_layout = QVBoxLayout(nearest_page)
         np_layout.setContentsMargins(0, 0, 0, 0)
-        np_layout.setSpacing(12)
+        np_layout.setSpacing(10)
         np_layout.addWidget(self._section_title('Nearest by walking route'))
 
         self.route_category = QComboBox()
@@ -192,11 +193,15 @@ class SidebarPanel(QWidget):
         nb_layout.addLayout(nearby_box, 1)
         self.pages.addWidget(nearby_page)
 
-        root.addLayout(drawer, 1)
+        shell_layout.addWidget(self.drawer_widget, 1)
+        outer.addWidget(self.shell)
+
+        # Start collapsed
+        self.drawer_widget.setVisible(False)
+        self.setFixedWidth(self.RAIL_WIDTH + 2)
         self._wire_signals()
 
     def _wire_signals(self) -> None:
-        self.rail_group.idClicked.connect(self.pages.setCurrentIndex)
         self.search.textChanged.connect(self.window.filter_stores)
         self.stores.itemClicked.connect(self.window.select_item)
         self.stores.itemActivated.connect(self.window.select_item)
@@ -205,18 +210,35 @@ class SidebarPanel(QWidget):
         self.category.currentTextChanged.connect(self.window.refresh)
         self.radius.valueChanged.connect(self.window.refresh)
 
+    def toggle_tab(self, index: int) -> None:
+        """Open selected drawer tab, or close if the active tab is clicked again."""
+        if self.active_tab == index:
+            self.active_tab = None
+            for btn in self.rail_buttons:
+                btn.setChecked(False)
+            self.drawer_widget.setVisible(False)
+            self.setFixedWidth(self.RAIL_WIDTH + 2)
+        else:
+            self.active_tab = index
+            for i, btn in enumerate(self.rail_buttons):
+                btn.setChecked(i == index)
+            self.pages.setCurrentIndex(index)
+            self.drawer_widget.setVisible(True)
+            self.setMinimumWidth(self.OPEN_WIDTH)
+            self.setMaximumWidth(460)
+
     def set_route_visible(self, visible: bool) -> None:
         self.route_card.setVisible(visible)
 
-    def _rail_button(self, text: str, icon_path: str, checked: bool) -> QToolButton:
+    def _rail_button(self, text: str, icon_path: str) -> QToolButton:
         btn = QToolButton()
         btn.setObjectName('rail_btn')
         btn.setText(text)
         btn.setIcon(QIcon(icon_path))
-        btn.setIconSize(QSize(20, 20))
+        btn.setIconSize(QSize(19, 19))
         btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
         btn.setCheckable(True)
-        btn.setChecked(checked)
+        btn.setChecked(False)
         btn.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         btn.setAccessibleName(text)
         return btn
