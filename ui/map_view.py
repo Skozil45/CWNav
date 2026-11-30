@@ -8,9 +8,12 @@ from PySide6.QtGui import (
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QGraphicsView, QGraphicsScene, QGraphicsPixmapItem
 
-from navigation import ROOT, FLOORS
+from navigation import ROOT
 from ui.label_layout import SCALE, shop_regions, fit_label, pixel_box
-from ui.styles import ACCENT
+from ui.styles import (
+    ACCENT, PLAYER_COLOR, DEST_COLOR, CONNECTOR_COLOR,
+    EXIT_COLOR, GRAPH_COLOR, apply_card_shadow
+)
 
 
 class MapView(QGraphicsView):
@@ -23,6 +26,7 @@ class MapView(QGraphicsView):
         self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setAccessibleName('Mall map. Arrow keys or WASD to move; drag to pan; wheel to zoom.')
+        apply_card_shadow(self, blur=14, y_offset=3, alpha=16)
         self.keys = set()
         self.overlay = []
         self.floor_items = {}
@@ -30,6 +34,7 @@ class MapView(QGraphicsView):
         self.shop_labels = {}
         self.network_item = None
         self.player_item = None
+        self.player_halo_item = None
         self.buffer_item = None
         self.svg = None
         self.load_floor('ground')
@@ -39,7 +44,7 @@ class MapView(QGraphicsView):
     # =========================================================================
 
     def load_floor(self, floor: str) -> None:
-        for item in (self.network_item, self.player_item, self.buffer_item):
+        for item in (self.network_item, self.player_item, self.player_halo_item, self.buffer_item):
             if item is not None:
                 self.scene().removeItem(item)
         for item in self.overlay:
@@ -89,7 +94,7 @@ class MapView(QGraphicsView):
                 if tag_name in ('path', 'rect', 'polygon', 'polyline', 'circle', 'ellipse', 'text', 'image', 'use', 'line'):
                     if element.get('fill') in ('#7c7e70', '#697884'):
                         element.set('fill', 'none')
-                        element.set('stroke', '#61736b')
+                        element.set('stroke', GRAPH_COLOR)
                         element.set('stroke-width', '0.35')
                     else:
                         element.set('display', 'none')
@@ -114,6 +119,15 @@ class MapView(QGraphicsView):
             item.setVisible(self.window.network.isChecked())
 
         self.network_item = None
+
+        # Soft halo under the player silhouette for clear visibility
+        halo_color = QColor(PLAYER_COLOR)
+        halo_color.setAlpha(42)
+        self.player_halo_item = self.scene().addEllipse(
+            QRectF(-2.6, -2.6, 5.2, 5.2), QPen(Qt.PenStyle.NoPen), QBrush(halo_color)
+        )
+        self.player_halo_item.setZValue(9)
+
         person = QPainterPath()
         person.addEllipse(QRectF(-0.9, -8, 1.8, 1.8))
         # Feet sit at the actual player coordinate; overlapping parts form one silhouette.
@@ -129,14 +143,16 @@ class MapView(QGraphicsView):
             part.addRoundedRect(QRectF(x, y, width, height), radius, radius)
             person = person.united(part)
         self.player_item = self.scene().addPath(
-            person, QPen(QColor('white'), 0.18), QBrush(QColor('#dc2626'))
+            person, QPen(QColor('white'), 0.22), QBrush(QColor(PLAYER_COLOR))
         )
         self.player_item.setToolTip('You are here (simulated)')
         self.player_item.setZValue(10)
 
         brush = QColor(ACCENT)
-        brush.setAlpha(18)
-        self.buffer_item = self.scene().addEllipse(QRectF(), QPen(QColor(ACCENT), 0.35), QBrush(brush))
+        brush.setAlpha(20)
+        pen_color = QColor(ACCENT)
+        pen_color.setAlpha(180)
+        self.buffer_item = self.scene().addEllipse(QRectF(), QPen(pen_color, 0.4), QBrush(brush))
         self.buffer_item.setZValue(1)
 
         self.setSceneRect(QRectF(0, 0, 420, 300))
@@ -229,18 +245,44 @@ class MapView(QGraphicsView):
         path = QPainterPath(QPointF(*points[0]))
         for xy in points[1:]:
             path.lineTo(QPointF(*xy))
+
+        # Soft halo underneath route line for crisp legibility
+        halo_color = QColor(color)
+        halo_color.setAlpha(45)
+        halo_pen = QPen(halo_color, width * 2.1)
+        halo_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        halo_pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        halo_item = self.scene().addPath(path, halo_pen)
+        halo_item.setZValue(6)
+        self.overlay.append(halo_item)
+
         pen = QPen(QColor(color), width)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
         if dashed:
             pen.setStyle(Qt.PenStyle.DashLine)
         item = self.scene().addPath(path, pen)
+        item.setZValue(7)
         self.overlay.append(item)
 
     def marker(self, xy: tuple, color: str, size: float, tooltip: str) -> None:
+        # Soft outer ring behind the marker dot
+        ring_color = QColor(color)
+        ring_color.setAlpha(45)
+        ring_size = size * 1.6
+        ring = self.scene().addEllipse(
+            xy[0] - ring_size, xy[1] - ring_size, ring_size * 2, ring_size * 2,
+            QPen(Qt.PenStyle.NoPen), QBrush(ring_color)
+        )
+        ring.setZValue(7.5)
+        self.overlay.append(ring)
+
         item = self.scene().addEllipse(
             xy[0] - size, xy[1] - size, size * 2, size * 2,
-            QPen(QColor('white'), 0.6), QBrush(QColor(color))
+            QPen(QColor('white'), 0.55), QBrush(QColor(color))
         )
         item.setToolTip(tooltip)
+        item.setZValue(8)
         self.overlay.append(item)
 
     def redraw(self, path: list, results: list, radius: float) -> None:
@@ -261,10 +303,13 @@ class MapView(QGraphicsView):
             for node_id in set(w.model.data['entrances'].values()):
                 node = w.model.nodes[node_id]
                 if node['floor'] == floor:
-                    shop_points.addEllipse(QPointF(*node['xy']), 0.9, 0.9)
-            pen = QPen(QColor('#61736b'), 0.65)
+                    shop_points.addEllipse(QPointF(*node['xy']), 0.85, 0.85)
+            pen = QPen(QColor(GRAPH_COLOR), 0.55)
+            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
             self.network_item = self.scene().addPath(network_path, pen)
-            points_item = self.scene().addPath(shop_points, QPen(QColor('black'), 0.65), QBrush(QColor('black')))
+            points_item = self.scene().addPath(
+                shop_points, QPen(QColor('#37474F'), 0.5), QBrush(QColor('#37474F'))
+            )
             points_item.setParentItem(self.network_item)
 
         self.network_item.setVisible(w.network.isChecked())
@@ -273,24 +318,24 @@ class MapView(QGraphicsView):
 
         if path:
             if w.player.floor == floor:
-                self.line([w.player.xy, w.model.nodes[path[0]]['xy']], ACCENT, 1.4)
+                self.line([w.player.xy, w.model.nodes[path[0]]['xy']], ACCENT, 1.5)
             for a, b in zip(path, path[1:]):
                 na, nb = w.model.nodes[a], w.model.nodes[b]
                 if na['floor'] == nb['floor'] == floor:
-                    self.line([na['xy'], nb['xy']], ACCENT, 1.4)
+                    self.line([na['xy'], nb['xy']], ACCENT, 1.5)
 
         for place in w.model.places:
             if place.category == 'Exit' and place.floor == floor:
-                self.marker(place.xy, '#28794c', 1.5, place.title)
+                self.marker(place.xy, EXIT_COLOR, 1.45, place.title)
 
         if w.destination and w.destination.floor == floor:
             xy = w.model.nodes[w.destination.entrance]['xy'] if w.destination.entrance else w.destination.xy
-            self.marker(xy, '#a34419', 2, 'Destination: ' + w.destination.title)
+            self.marker(xy, DEST_COLOR, 2.0, 'Destination: ' + w.destination.title)
 
         for c in w.model.data['connectors']:
             for node in [c['a'], c['b']]:
                 if w.model.nodes[node]['floor'] == floor:
-                    self.marker(w.model.nodes[node]['xy'], '#584486', 1.5, c['name'])
+                    self.marker(w.model.nodes[node]['xy'], CONNECTOR_COLOR, 1.45, c['name'])
 
         self.update_player()
         self.apply_visibility()
@@ -303,8 +348,8 @@ class MapView(QGraphicsView):
             item.setVisible(visible)
             light_text = self.window.map_picture.isChecked() and item.data(0)
             text = item.childItems()[0]
-            text.setBrush(QBrush(QColor('#ffffff' if light_text else '#20332c')))
-            text.setPen(QPen(QColor('#20332c' if light_text else '#ffffff'), 0.35))
+            text.setBrush(QBrush(QColor('#ffffff' if light_text else '#263238')))
+            text.setPen(QPen(QColor('#263238' if light_text else '#ffffff'), 0.35))
         if self.network_item is not None:
             self.network_item.setVisible(visible)
         for item in self.overlay:
@@ -313,6 +358,7 @@ class MapView(QGraphicsView):
 
     def update_player(self) -> None:
         player = self.window.player
-        for item in (self.player_item, self.buffer_item):
-            item.setVisible(self.window.network.isChecked() and player.floor == self.window.viewed_floor)
+        visible = self.window.network.isChecked() and player.floor == self.window.viewed_floor
+        for item in (self.player_item, self.player_halo_item, self.buffer_item):
+            item.setVisible(visible)
             item.setPos(QPointF(*player.xy))
