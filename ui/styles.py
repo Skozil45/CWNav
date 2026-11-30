@@ -1,9 +1,11 @@
 from pathlib import Path
-from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QGraphicsDropShadowEffect, QWidget
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QPen
+from PySide6.QtWidgets import QGraphicsDropShadowEffect, QStyle, QStyledItemDelegate, QWidget
 
 ASSETS_DIR = Path(__file__).resolve().parent / 'assets'
 LOGO_ICON = (ASSETS_DIR / 'cwnav_logo.svg').as_posix()
+RAIL_LOGO_ICON = (ASSETS_DIR / 'cwnav_rail_logo.svg').as_posix()
 CHECK_ICON = (ASSETS_DIR / 'check.svg').as_posix()
 ARROW_DOWN_ICON = (ASSETS_DIR / 'arrow_down.svg').as_posix()
 ARROW_UP_ICON = (ASSETS_DIR / 'arrow_up.svg').as_posix()
@@ -13,12 +15,13 @@ NEARBY_ICON = (ASSETS_DIR / 'icon_nearby.svg').as_posix()
 ZOOM_IN_ICON = (ASSETS_DIR / 'icon_zoom_in.svg').as_posix()
 ZOOM_OUT_ICON = (ASSETS_DIR / 'icon_zoom_out.svg').as_posix()
 RESET_ICON = (ASSETS_DIR / 'icon_reset.svg').as_posix()
+CLOSE_ICON = (ASSETS_DIR / 'icon_close.svg').as_posix()
 
-# Soft-UI / Neumorphic Palette Tokens (calmer ocean-teal)
+# Unified Ocean-Teal & Soft-UI Palette
 ACCENT = '#1E6B7B'
 ACCENT_HOVER = '#257B8C'
 ACCENT_DEEP = '#155260'
-ACCENT_TEXT = '#154E5A'
+ACCENT_TEXT = '#1E6B7B'
 ACCENT_TINT = '#E4F1F4'
 ACCENT_SOFT = '#DCEEF2'
 
@@ -29,7 +32,7 @@ BORDER = '#D5DDE0'
 CARD_BORDER = '#E1E7EA'
 
 TEXT_PRIMARY = '#263238'
-TEXT_SECONDARY = '#607D8B'
+TEXT_SECONDARY = '#546E7A'
 TEXT_MUTED = '#90A4AE'
 
 PLAYER_COLOR = '#E53935'
@@ -53,10 +56,28 @@ def apply_card_shadow(
     widget.setGraphicsEffect(shadow)
 
 
+class UnderlineItemDelegate(QStyledItemDelegate):
+    """Draw QComboBox popup items with a clean bottom underline on hover/selection instead of a box."""
+
+    def paint(self, painter, option, index) -> None:
+        painter.save()
+        hovered = bool(option.state & (QStyle.StateFlag.State_MouseOver | QStyle.StateFlag.State_Selected))
+        painter.fillRect(option.rect, QColor(SURFACE))
+        painter.setPen(QColor(ACCENT if hovered else TEXT_PRIMARY))
+        text_rect = option.rect.adjusted(8, 0, -8, 0)
+        painter.drawText(text_rect, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, str(index.data()))
+        if hovered:
+            painter.setPen(QPen(QColor(ACCENT), 2))
+            y = option.rect.bottom() - 1
+            painter.drawLine(option.rect.left() + 8, y, option.rect.right() - 8, y)
+        painter.restore()
+
+
 STYLE = f'''
 QWidget {{
     font-family: "Segoe UI";
     font-size: 13px;
+    font-weight: 400;
     color: {TEXT_PRIMARY};
     background: {BG};
 }}
@@ -71,7 +92,7 @@ QFrame#sidebar_shell {{
     border-radius: 16px;
 }}
 QFrame#nav_rail {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #257B8C, stop:1 #1A5C6B);
+    background: {ACCENT};
     border-top-left-radius: 15px;
     border-bottom-left-radius: 15px;
     border-top-right-radius: 0px;
@@ -84,7 +105,7 @@ QToolButton#rail_btn {{
     padding: 9px 4px;
     color: #DCEEF2;
     font-size: 11px;
-    font-weight: 500;
+    font-weight: 400;
 }}
 QToolButton#rail_btn:hover {{
     background: rgba(255, 255, 255, 0.14);
@@ -112,29 +133,25 @@ QFrame#legend_card, QFrame#coord_pill, QFrame#notif_banner {{
     border-radius: 10px;
 }}
 
-/* Typography: strictly 2 weights (400 normal, 500 medium) */
+/* Typography: uniform weight (400), hierarchy via size & subtle tone */
 QLabel {{
     background: transparent;
     font-weight: 400;
 }}
 QLabel#mall_title {{
     font-size: 18px;
-    font-weight: 400;
     color: {TEXT_PRIMARY};
 }}
 QLabel#section_title {{
-    font-size: 14px;
-    font-weight: 500;
+    font-size: 15px;
     color: {TEXT_PRIMARY};
 }}
 QLabel#heading {{
-    font-size: 13px;
-    font-weight: 500;
-    color: {ACCENT_TEXT};
+    font-size: 14px;
+    color: {TEXT_PRIMARY};
 }}
 QLabel#caption {{
     font-size: 12px;
-    font-weight: 400;
     color: {TEXT_SECONDARY};
 }}
 QLabel#route_box {{
@@ -143,17 +160,15 @@ QLabel#route_box {{
     border-radius: 9px;
     padding: 9px 12px;
     color: {TEXT_PRIMARY};
-    font-weight: 400;
 }}
 
-/* Buttons */
+/* Buttons: consistent 34px height across toolbar & panels */
 QPushButton {{
     background: {SURFACE};
     border: 1px solid {BORDER};
     border-radius: 10px;
     padding: 6px 14px;
     min-height: 20px;
-    font-weight: 500;
     color: {TEXT_PRIMARY};
 }}
 QPushButton:hover {{
@@ -173,10 +188,9 @@ QPushButton:disabled {{
 QPushButton#icon_btn {{
     background: {SURFACE};
     border: 1px solid {BORDER};
-    border-radius: 9px;
-    padding: 5px;
-    min-width: 32px;
-    min-height: 32px;
+    border-radius: 10px;
+    padding: 0px;
+    min-height: 0px;
 }}
 QPushButton#icon_btn:hover {{
     background: {ACCENT_TINT};
@@ -190,7 +204,6 @@ QPushButton#link_btn {{
     min-height: 16px;
     color: {ACCENT_TEXT};
     font-size: 12px;
-    font-weight: 500;
     text-align: left;
 }}
 QPushButton#link_btn:hover {{
@@ -202,14 +215,11 @@ QPushButton#close_btn {{
     background: transparent;
     border: none;
     border-radius: 6px;
-    padding: 2px 6px;
-    min-height: 16px;
-    color: {TEXT_SECONDARY};
-    font-weight: 500;
+    padding: 0px;
+    min-height: 0px;
 }}
 QPushButton#close_btn:hover {{
     background: #ECEFF1;
-    color: {TEXT_PRIMARY};
 }}
 
 /* Primary action button */
@@ -218,13 +228,13 @@ QPushButton#primary_btn {{
     color: {ACCENT_TEXT};
     border: 1.5px solid {ACCENT};
     border-radius: 10px;
-    padding: 7px 16px;
-    font-weight: 500;
+    padding: 6px 16px;
+    min-height: 20px;
 }}
 QPushButton#primary_btn:hover {{
     background: #C9E5EC;
     border-color: {ACCENT_DEEP};
-    color: #0F3E47;
+    color: {ACCENT_DEEP};
 }}
 QPushButton#primary_btn:pressed {{
     background: #B6DBE4;
@@ -243,7 +253,6 @@ QPushButton#ghost_btn {{
     padding: 4px 10px;
     min-height: 16px;
     font-size: 12px;
-    font-weight: 500;
 }}
 QPushButton#ghost_btn:hover {{
     background: #FFEBE8;
@@ -251,12 +260,12 @@ QPushButton#ghost_btn:hover {{
     color: #C62828;
 }}
 
-/* Inputs with comfortable left padding */
+/* Inputs */
 QLineEdit {{
     background: {SURFACE_ALT};
     border: 1px solid {BORDER};
     border-radius: 10px;
-    padding: 7px 14px;
+    padding: 6px 10px;
     min-height: 20px;
     color: {TEXT_PRIMARY};
 }}
@@ -269,15 +278,14 @@ QPushButton:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus, QListW
     border: 1.5px solid {ACCENT};
 }}
 
-/* Unified ComboBox with explicit light popup */
+/* Unified ComboBox with underline hover across ALL dropdowns */
 QComboBox {{
     background: {SURFACE_ALT};
     border: 1px solid {BORDER};
     border-radius: 10px;
-    padding: 5px 30px 5px 14px;
-    min-height: 22px;
+    padding: 6px 30px 6px 12px;
+    min-height: 20px;
     color: {TEXT_PRIMARY};
-    font-weight: 500;
 }}
 QComboBox:hover {{
     border-color: {ACCENT};
@@ -300,32 +308,31 @@ QComboBox QAbstractItemView {{
     color: {TEXT_PRIMARY};
     border: 1px solid {BORDER};
     border-radius: 10px;
-    padding: 4px;
-    selection-background-color: {ACCENT_TINT};
-    selection-color: {ACCENT_TEXT};
+    padding: 4px 8px;
     outline: none;
 }}
 QComboBox QAbstractItemView::item {{
     background-color: {SURFACE};
     color: {TEXT_PRIMARY};
-    padding: 6px 10px;
-    border-radius: 6px;
+    padding: 6px 6px;
+    border-bottom: 2px solid transparent;
+    border-radius: 0px;
 }}
 QComboBox QAbstractItemView::item:hover,
 QComboBox QAbstractItemView::item:selected {{
-    background-color: {ACCENT_TINT};
+    background-color: transparent;
     color: {ACCENT_TEXT};
+    border-bottom: 2px solid {ACCENT};
 }}
 
-/* SpinBox & DoubleSpinBox with generous left padding */
+/* SpinBox & DoubleSpinBox */
 QSpinBox, QDoubleSpinBox {{
     background: {SURFACE_ALT};
     border: 1px solid {BORDER};
     border-radius: 10px;
-    padding: 5px 24px 5px 14px;
+    padding: 5px 24px 5px 6px;
     min-height: 22px;
     color: {TEXT_PRIMARY};
-    font-weight: 500;
 }}
 QSpinBox:hover, QDoubleSpinBox:hover {{
     border-color: {ACCENT};
@@ -388,7 +395,6 @@ QListWidget::item:selected {{
 QLabel#near_header {{
     background: #EAF2F5;
     color: {TEXT_PRIMARY};
-    font-weight: 400;
     font-size: 12px;
     padding: 7px 12px;
     border-top-left-radius: 10px;
@@ -483,11 +489,5 @@ QCheckBox::indicator:checked {{
 QCheckBox::indicator:checked:hover {{
     background: {ACCENT_HOVER};
     border-color: {ACCENT_HOVER};
-}}
-
-/* Splitter handle */
-QSplitter::handle {{
-    background: transparent;
-    width: 6px;
 }}
 '''
