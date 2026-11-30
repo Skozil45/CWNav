@@ -64,7 +64,7 @@ class MapView(QGraphicsView):
         layout.setContentsMargins(12, 10, 14, 10)
         layout.setSpacing(6)
 
-        header = QLabel('MAP LEGEND')
+        header = QLabel('Map legend')
         header.setObjectName('heading')
         layout.addWidget(header)
 
@@ -142,6 +142,9 @@ class MapView(QGraphicsView):
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
+        path = QPainterPath()
+        path.addRoundedRect(QRectF(self.viewport().rect()), 13, 13)
+        self.viewport().setMask(QRegion(path.toFillPolygon().toPolygon()))
         self._position_overlays()
 
     # =========================================================================
