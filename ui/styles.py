@@ -62,7 +62,6 @@ class UnderlineItemDelegate(QStyledItemDelegate):
     def paint(self, painter, option, index) -> None:
         painter.save()
         hovered = bool(option.state & (QStyle.StateFlag.State_MouseOver | QStyle.StateFlag.State_Selected))
-        painter.fillRect(option.rect, QColor(SURFACE))
         painter.setPen(QColor(ACCENT if hovered else TEXT_PRIMARY))
         text_rect = option.rect.adjusted(8, 0, -8, 0)
         painter.drawText(text_rect, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, str(index.data()))
@@ -71,6 +70,23 @@ class UnderlineItemDelegate(QStyledItemDelegate):
             y = option.rect.bottom() - 1
             painter.drawLine(option.rect.left() + 8, y, option.rect.right() - 8, y)
         painter.restore()
+
+
+def style_combo(combo) -> None:
+    """Apply underline delegate and translucent rounded popup frame to any QComboBox."""
+    combo.setItemDelegate(UnderlineItemDelegate(combo))
+    combo.view().setFocusPolicy(Qt.FocusPolicy.NoFocus)
+    popup = combo.view().window()
+    popup.setWindowFlags(
+        popup.windowFlags()
+        | Qt.WindowType.FramelessWindowHint
+        | Qt.WindowType.NoDropShadowWindowHint
+    )
+    popup.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+    popup.setStyleSheet('background: transparent; border: none;')
+    combo.view().setStyleSheet(
+        f'background: {SURFACE}; border: 1px solid {BORDER}; border-radius: 10px; padding: 4px 6px;'
+    )
 
 
 STYLE = f'''
@@ -118,9 +134,23 @@ QToolButton#rail_btn:checked {{
 
 /* Card containers */
 QFrame#route_card {{
-    background: {SURFACE_ALT};
-    border: 1px solid {CARD_BORDER};
+    background: #EDF6FC;
+    border: 1.5px solid #90CAF9;
     border-radius: 12px;
+}}
+QFrame#route_card QLabel#heading {{
+    color: #1565C0;
+}}
+QFrame#route_card QPushButton#link_btn {{
+    color: #1565C0;
+}}
+QFrame#route_card QPushButton#link_btn:hover {{
+    color: #0D47A1;
+}}
+QFrame#splash_card {{
+    background: {SURFACE};
+    border: 1px solid {BORDER};
+    border-radius: 16px;
 }}
 QFrame#toolbar_card {{
     background: {SURFACE};
@@ -389,23 +419,6 @@ QListWidget::item:hover {{
 QListWidget::item:selected {{
     background: {ACCENT_TINT};
     color: {ACCENT_TEXT};
-}}
-
-/* Nearby results unified card header & list */
-QLabel#near_header {{
-    background: #EAF2F5;
-    color: {TEXT_PRIMARY};
-    font-size: 12px;
-    padding: 7px 12px;
-    border-top-left-radius: 10px;
-    border-top-right-radius: 10px;
-    border: 1px solid {CARD_BORDER};
-    border-bottom: 1px solid {BORDER};
-}}
-QListWidget#nearby_list {{
-    border-top: none;
-    border-top-left-radius: 0;
-    border-top-right-radius: 0;
 }}
 
 /* Map graphics view & scroll */
