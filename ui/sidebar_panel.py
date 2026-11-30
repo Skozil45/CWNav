@@ -235,6 +235,8 @@ class SidebarPanel(QWidget):
             self.drawer_widget.setVisible(True)
             self.rail.setProperty('open', 'true')
             self.setFixedWidth(self.OPEN_WIDTH)
+            if index == 1:
+                self.window.refresh_nearest_list()
         self.rail.style().unpolish(self.rail)
         self.rail.style().polish(self.rail)
 
