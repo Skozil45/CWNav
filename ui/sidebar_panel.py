@@ -8,8 +8,8 @@ from PySide6.QtWidgets import (
 )
 from navigation import CATEGORIES
 from ui.styles import (
-    LOGO_ICON, SEARCH_ICON, NEAREST_ICON, NEARBY_ICON,
-    apply_card_shadow
+    RAIL_LOGO_ICON, SEARCH_ICON, NEAREST_ICON, NEARBY_ICON,
+    UnderlineItemDelegate, apply_card_shadow
 )
 
 
@@ -47,7 +47,7 @@ class SidebarPanel(QWidget):
         rail_layout.setContentsMargins(6, 12, 6, 12)
         rail_layout.setSpacing(8)
 
-        logo = QSvgWidget(LOGO_ICON)
+        logo = QSvgWidget(RAIL_LOGO_ICON)
         logo.setFixedSize(38, 38)
         logo.setToolTip('CWNav Indoor Navigation')
         logo.setStyleSheet('background: transparent;')
@@ -124,7 +124,7 @@ class SidebarPanel(QWidget):
         sp_layout.addWidget(self._section_title('Find a store or facility'))
 
         self.search = QLineEdit()
-        self.search.setTextMargins(6, 0, 6, 0)
+        self.search.setTextMargins(8, 0, 6, 0)
         self.search.setPlaceholderText('Search name or unit, e.g. Fore or 53')
         self.search.setAccessibleName('Search stores by name or unit number')
         sp_layout.addWidget(self.search)
@@ -145,6 +145,8 @@ class SidebarPanel(QWidget):
         np_layout.addWidget(self._section_title('Nearest by walking route'))
 
         self.route_category = QComboBox()
+        self.route_category.setItemDelegate(UnderlineItemDelegate(self.route_category))
+        self.route_category.view().setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.route_category.addItems(CATEGORIES)
         self.route_category.setCurrentText('Dining')
         self.route_category.setAccessibleName('Category for shortest walking route')
@@ -171,6 +173,8 @@ class SidebarPanel(QWidget):
         nb_layout.addWidget(self._section_title('Nearby on your floor'))
 
         self.category = QComboBox()
+        self.category.setItemDelegate(UnderlineItemDelegate(self.category))
+        self.category.view().setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.category.addItems(CATEGORIES)
         self.category.setAccessibleName('Facility category')
         self.category.setCurrentText('Dining')
@@ -179,7 +183,7 @@ class SidebarPanel(QWidget):
         radius_row = QHBoxLayout()
         radius_label = QLabel('Radius')
         self.radius = QSpinBox()
-        self.radius.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.radius.lineEdit().setTextMargins(8, 0, 0, 0)
         self.radius.setRange(5, 60)
         self.radius.setValue(20)
         self.radius.setSuffix(' m')
@@ -238,8 +242,7 @@ class SidebarPanel(QWidget):
                 btn.setChecked(i == index)
             self.pages.setCurrentIndex(index)
             self.drawer_widget.setVisible(True)
-            self.setMinimumWidth(self.OPEN_WIDTH)
-            self.setMaximumWidth(460)
+            self.setFixedWidth(self.OPEN_WIDTH)
 
     def set_route_visible(self, visible: bool) -> None:
         self.route_card.setVisible(visible)
