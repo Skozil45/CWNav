@@ -1,9 +1,9 @@
 import xml.etree.ElementTree as ET
 
-from PySide6.QtCore import Qt, QPoint, QPointF, QRectF
+from PySide6.QtCore import Qt, QPoint, QPointF, QRectF, QSize
 from PySide6.QtGui import (
     QColor, QPainter, QPainterPath, QPen, QBrush, QImage,
-    QPixmap, QFont, QFontMetricsF, QRegion
+    QPixmap, QFont, QFontMetricsF, QRegion, QIcon
 )
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
@@ -15,7 +15,7 @@ from navigation import ROOT
 from ui.label_layout import SCALE, shop_regions, fit_label, pixel_box
 from ui.styles import (
     ACCENT, PLAYER_COLOR, DEST_COLOR, CONNECTOR_COLOR,
-    EXIT_COLOR, GRAPH_COLOR
+    EXIT_COLOR, GRAPH_COLOR, CLOSE_ICON
 )
 
 
@@ -107,8 +107,11 @@ class MapView(QGraphicsView):
         notif_text = QLabel('Controls: WASD / arrows walk | Drag pan | Scroll zoom | E change floor')
         notif_text.setObjectName('caption')
         notif_layout.addWidget(notif_text)
-        close_btn = QPushButton('x')
+        close_btn = QPushButton()
         close_btn.setObjectName('close_btn')
+        close_btn.setIcon(QIcon(CLOSE_ICON))
+        close_btn.setIconSize(QSize(12, 12))
+        close_btn.setFixedSize(22, 22)
         close_btn.setToolTip('Dismiss controls tip')
         close_btn.clicked.connect(lambda: self.notif_banner.setVisible(False))
         notif_layout.addWidget(close_btn)
