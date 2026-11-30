@@ -31,7 +31,6 @@ class SidebarPanel(QWidget):
         # Unified shell so the teal rail and white drawer stick together seamlessly
         self.shell = QFrame()
         self.shell.setObjectName('sidebar_shell')
-        apply_card_shadow(self.shell, blur=14, y_offset=2, alpha=18)
         shell_layout = QHBoxLayout(self.shell)
         shell_layout.setContentsMargins(0, 0, 0, 0)
         shell_layout.setSpacing(0)
@@ -39,11 +38,12 @@ class SidebarPanel(QWidget):
         # ---------------------------------------------------------------------
         # 1. Left Ocean-Teal Navigation Rail
         # ---------------------------------------------------------------------
-        rail = QFrame()
-        rail.setObjectName('nav_rail')
-        rail.setFixedWidth(self.RAIL_WIDTH)
+        self.rail = QFrame()
+        self.rail.setObjectName('nav_rail')
+        self.rail.setProperty('open', 'false')
+        self.rail.setFixedWidth(self.RAIL_WIDTH)
 
-        rail_layout = QVBoxLayout(rail)
+        rail_layout = QVBoxLayout(self.rail)
         rail_layout.setContentsMargins(6, 12, 6, 12)
         rail_layout.setSpacing(8)
 
@@ -64,7 +64,7 @@ class SidebarPanel(QWidget):
             rail_layout.addWidget(btn)
 
         rail_layout.addStretch()
-        shell_layout.addWidget(rail)
+        shell_layout.addWidget(self.rail)
 
         # ---------------------------------------------------------------------
         # 2. Attached Drawer Panel (collapsed by default)
@@ -225,6 +225,7 @@ class SidebarPanel(QWidget):
             for btn in self.rail_buttons:
                 btn.setChecked(False)
             self.drawer_widget.setVisible(False)
+            self.rail.setProperty('open', 'false')
             self.setFixedWidth(self.RAIL_WIDTH + 2)
         else:
             self.active_tab = index
@@ -232,7 +233,10 @@ class SidebarPanel(QWidget):
                 btn.setChecked(i == index)
             self.pages.setCurrentIndex(index)
             self.drawer_widget.setVisible(True)
+            self.rail.setProperty('open', 'true')
             self.setFixedWidth(self.OPEN_WIDTH)
+        self.rail.style().unpolish(self.rail)
+        self.rail.style().polish(self.rail)
 
     def set_route_visible(self, visible: bool) -> None:
         self.route_card.setVisible(visible)
