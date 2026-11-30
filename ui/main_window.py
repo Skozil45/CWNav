@@ -1,5 +1,7 @@
 import time
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt, QTimer, QSize
+from PySide6.QtGui import QIcon
+from PySide6.QtSvgWidgets import QSvgWidget
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel,
     QPushButton, QComboBox, QDoubleSpinBox, QSplitter, QCheckBox,
@@ -9,7 +11,10 @@ from PySide6.QtWidgets import (
 from navigation import FLOORS, Model, Player
 from ui.map_view import MapView
 from ui.sidebar_panel import SidebarPanel
-from ui.styles import apply_card_shadow
+from ui.styles import (
+    CIPUTRA_LOGO_ICON, ZOOM_IN_ICON, ZOOM_OUT_ICON, RESET_ICON,
+    apply_card_shadow
+)
 
 
 class Window(QMainWindow):
@@ -56,35 +61,34 @@ class Window(QMainWindow):
     def _init_ui(self) -> None:
         root = QWidget()
         layout = QHBoxLayout(root)
-        layout.setContentsMargins(16, 16, 16, 14)
-        layout.setSpacing(12)
+        layout.setContentsMargins(10, 10, 10, 10)
+        layout.setSpacing(10)
 
         splitter = QSplitter()
         layout.addWidget(splitter, 1)
 
-        # Left Rail + Mode Drawer
+        # Left Rail + Collapsible Mode Drawer
         self.sidebar = SidebarPanel(self)
-        self.sidebar.setMinimumWidth(340)
         splitter.addWidget(self.sidebar)
 
         # Right Map Workspace
         map_panel = QWidget()
         map_layout = QVBoxLayout(map_panel)
-        map_layout.setContentsMargins(4, 0, 0, 0)
-        map_layout.setSpacing(10)
+        map_layout.setContentsMargins(2, 0, 0, 0)
+        map_layout.setSpacing(8)
 
-        # Workspace Header (Mall Title + Player Pill + Route Preference)
+        # Workspace Header (Ciputra World Logo + Title + Route Preference)
         map_header = QHBoxLayout()
-        map_header.setSpacing(12)
+        map_header.setSpacing(10)
+
+        cw_logo = QSvgWidget(CIPUTRA_LOGO_ICON)
+        cw_logo.setFixedSize(26, 26)
+        cw_logo.setStyleSheet('background: transparent;')
+        map_header.addWidget(cw_logo)
 
         mall_title = QLabel('Ciputra World Surabaya')
         mall_title.setObjectName('mall_title')
         map_header.addWidget(mall_title)
-
-        self.position_label = QLabel('')
-        self.position_label.setObjectName('pos_pill')
-        self.position_label.setTextFormat(Qt.TextFormat.PlainText)
-        map_header.addWidget(self.position_label)
 
         map_header.addStretch()
 
@@ -105,8 +109,8 @@ class Window(QMainWindow):
         toolbar_card.setObjectName('toolbar_card')
         apply_card_shadow(toolbar_card, blur=10, y_offset=2, alpha=14)
         toolbar = QHBoxLayout(toolbar_card)
-        toolbar.setContentsMargins(10, 7, 10, 7)
-        toolbar.setSpacing(8)
+        toolbar.setContentsMargins(10, 6, 10, 6)
+        toolbar.setSpacing(10)
 
         self.floor = QComboBox()
         self.floor.addItems(list(FLOORS.values()))
@@ -129,21 +133,31 @@ class Window(QMainWindow):
         self.network.toggled.connect(lambda: self.view.apply_visibility())
         toolbar.addWidget(self.network)
 
-        toolbar.addStretch()
-
         self.view = MapView(self)
 
-        self.legend_btn = QPushButton('Legend')
-        self.legend_btn.setCheckable(True)
-        self.legend_btn.toggled.connect(self.view.set_legend_visible)
-        toolbar.addWidget(self.legend_btn)
+        self.coords_check = QCheckBox('Coordinates')
+        self.coords_check.setChecked(True)
+        self.coords_check.toggled.connect(self.view.set_coords_visible)
+        toolbar.addWidget(self.coords_check)
 
-        for text, action in [
-            ('+', lambda: self.view.zoom(1.25)),
-            ('-', lambda: self.view.zoom(0.8)),
-            ('Reset', self.view.reset_view)
+        self.legend_check = QCheckBox('Legend')
+        self.legend_check.setChecked(True)
+        self.legend_check.toggled.connect(self.view.set_legend_visible)
+        toolbar.addWidget(self.legend_check)
+
+        toolbar.addStretch()
+
+        for icon_path, tooltip, action in [
+            (ZOOM_IN_ICON, 'Zoom in', lambda: self.view.zoom(1.25)),
+            (ZOOM_OUT_ICON, 'Zoom out', lambda: self.view.zoom(0.8)),
+            (RESET_ICON, 'Reset view', self.view.reset_view)
         ]:
-            btn = QPushButton(text)
+            btn = QPushButton()
+            btn.setObjectName('icon_btn')
+            btn.setIcon(QIcon(icon_path))
+            btn.setIconSize(QSize(16, 16))
+            btn.setToolTip(tooltip)
+            btn.setAccessibleName(tooltip)
             btn.clicked.connect(action)
             toolbar.addWidget(btn)
 
@@ -152,16 +166,12 @@ class Window(QMainWindow):
 
         # Bottom Action Row
         action_row = QHBoxLayout()
-        action_row.setSpacing(12)
+        action_row.setSpacing(10)
 
         self.cross = QPushButton('Use floor connection (E)')
         self.cross.setObjectName('primary_btn')
         self.cross.clicked.connect(self.transition)
         action_row.addWidget(self.cross)
-
-        hint = QLabel('WASD / arrows walk · Drag pan · Scroll zoom · E change floor')
-        hint.setObjectName('caption')
-        action_row.addWidget(hint)
         action_row.addStretch()
 
         speed_label = QLabel('Speed')
@@ -180,7 +190,8 @@ class Window(QMainWindow):
         map_layout.addLayout(action_row)
 
         splitter.addWidget(map_panel)
-        splitter.setSizes([360, 960])
+        splitter.setStretchFactor(0, 0)
+        splitter.setStretchFactor(1, 1)
         self.setCentralWidget(root)
 
     # =========================================================================
@@ -193,7 +204,7 @@ class Window(QMainWindow):
         for p in sorted(self.model.places, key=lambda p: (p.title, p.floor)):
             if query not in f'{p.title} {p.unit}'.casefold():
                 continue
-            item = QListWidgetItem(f'{p.title}\n{FLOORS[p.floor]}' + (f' · Unit {p.unit}' if p.unit else ''))
+            item = QListWidgetItem(f'{p.title}\n{FLOORS[p.floor]}' + (f' | Unit {p.unit}' if p.unit else ''))
             item.setData(Qt.ItemDataRole.UserRole, p.id)
             item.setToolTip('Approach mapped' if p.entrance else 'Entrance not mapped: routing unavailable')
             self.sidebar.stores.addItem(item)
@@ -220,7 +231,7 @@ class Window(QMainWindow):
             return
         self.destination = place
         self.total_distance = distance
-        self.sidebar.nearest_status.setText(f'{place.title} · {distance:.1f} m')
+        self.sidebar.nearest_status.setText(f'{place.title} - {distance:.1f} m')
         self.sidebar.nearest_status.setVisible(True)
         self.show_player()
         self.refresh()
@@ -290,7 +301,7 @@ class Window(QMainWindow):
         if p:
             if not p.entrance:
                 reason = self.model.data.get('unsupported', {}).get(p.id, 'Entrance not mapped.')
-                message = f'{p.title}\n{FLOORS[p.floor]} · Routing unavailable: {reason}'
+                message = f'{p.title}\n{FLOORS[p.floor]} | Routing unavailable: {reason}'
             else:
                 path, remaining = self.player.route(p.entrance)
                 if not path:
@@ -327,7 +338,7 @@ class Window(QMainWindow):
             for distance, place in results:
                 item = QListWidgetItem(
                     f'{place.title}\n{distance:.1f} m' +
-                    (' · route unavailable' if not place.entrance else '')
+                    (' | route unavailable' if not place.entrance else '')
                 )
                 item.setData(Qt.ItemDataRole.UserRole, place.id)
                 self.sidebar.nearby_list.addItem(item)
@@ -340,7 +351,7 @@ class Window(QMainWindow):
                 self.sidebar.nearby_list.addItem(item)
             self.last_results = rows
 
-        self.sidebar.near_status.setText(f'{FLOORS[self.player.floor]} · {len(results)} within {radius} m')
+        self.sidebar.near_status.setText(f'{FLOORS[self.player.floor]} | {len(results)} within {radius} m')
         connector = self.player.connector()
         self.cross.setEnabled(connector is not None)
         self.cross.setText(f"Use {connector.get('kind', 'escalator')} (E)" if connector else 'Use floor connection (E)')
@@ -350,5 +361,5 @@ class Window(QMainWindow):
         )
 
         x, y = self.player.xy
-        self.position_label.setText(f'{FLOORS[self.player.floor]} · ({x:.1f}, {y:.1f})')
+        self.view.set_coords_text(f'{FLOORS[self.player.floor]} | ({x:.1f}, {y:.1f})')
         self.view.redraw(path, results, radius)
