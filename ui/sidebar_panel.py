@@ -84,7 +84,7 @@ class SidebarPanel(QWidget):
 
         route_header = QHBoxLayout()
         route_header.setContentsMargins(0, 0, 0, 0)
-        route_header.addWidget(self._heading('ACTIVE ROUTE'))
+        route_header.addWidget(self._heading('Active route'))
         route_header.addStretch()
         clear_btn = QPushButton('Clear')
         clear_btn.setObjectName('ghost_btn')
@@ -95,6 +95,18 @@ class SidebarPanel(QWidget):
         self.route_label = self._label('')
         self.route_label.setObjectName('route_box')
         route_layout.addWidget(self.route_label)
+
+        self.more_info_btn = QPushButton('More info')
+        self.more_info_btn.setObjectName('link_btn')
+        self.more_info_btn.setCheckable(True)
+        self.more_info_btn.setChecked(False)
+        route_layout.addWidget(self.more_info_btn)
+
+        self.route_details = self._label('')
+        self.route_details.setObjectName('caption')
+        self.route_details.setVisible(False)
+        route_layout.addWidget(self.route_details)
+        self.more_info_btn.toggled.connect(self._toggle_route_details)
 
         self.route_card.setVisible(False)
         drawer.addWidget(self.route_card)
@@ -112,6 +124,7 @@ class SidebarPanel(QWidget):
         sp_layout.addWidget(self._section_title('Find a store or facility'))
 
         self.search = QLineEdit()
+        self.search.setTextMargins(6, 0, 6, 0)
         self.search.setPlaceholderText('Search name or unit, e.g. Fore or 53')
         self.search.setAccessibleName('Search stores by name or unit number')
         sp_layout.addWidget(self.search)
@@ -166,6 +179,7 @@ class SidebarPanel(QWidget):
         radius_row = QHBoxLayout()
         radius_label = QLabel('Radius')
         self.radius = QSpinBox()
+        self.radius.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.radius.setRange(5, 60)
         self.radius.setValue(20)
         self.radius.setSuffix(' m')
@@ -229,6 +243,12 @@ class SidebarPanel(QWidget):
 
     def set_route_visible(self, visible: bool) -> None:
         self.route_card.setVisible(visible)
+        if not visible:
+            self.more_info_btn.setChecked(False)
+
+    def _toggle_route_details(self, checked: bool) -> None:
+        self.route_details.setVisible(checked and bool(self.route_details.text()))
+        self.more_info_btn.setText('Hide info' if checked else 'More info')
 
     def _rail_button(self, text: str, icon_path: str) -> QToolButton:
         btn = QToolButton()
