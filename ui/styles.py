@@ -89,8 +89,9 @@ def style_combo(combo) -> None:
     popup.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
     popup.setStyleSheet('background: transparent; border: none;')
     combo.view().setSpacing(0)
+    combo.view().setUniformItemSizes(True)
     combo.view().setStyleSheet(
-        f'background: {SURFACE}; border: 1px solid {BORDER}; border-radius: 10px; padding: 6px 6px 2px 6px;'
+        f'background: {SURFACE}; border: 1px solid {BORDER}; border-radius: 10px; padding: 4px 6px;'
     )
 
 
@@ -352,9 +353,8 @@ QComboBox QAbstractItemView {{
 QComboBox QAbstractItemView::item {{
     background-color: {SURFACE};
     color: {TEXT_PRIMARY};
-    padding: 6px 6px;
-    border-bottom: 2px solid transparent;
-    border-radius: 0px;
+    padding: 0px;
+    border: none;
 }}
 QComboBox QAbstractItemView::item:hover,
 QComboBox QAbstractItemView::item:selected {{
