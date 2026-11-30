@@ -8,7 +8,7 @@ from PySide6.QtGui import (
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
     QGraphicsView, QGraphicsScene, QGraphicsPixmapItem, QGraphicsItem,
-    QFrame, QVBoxLayout, QHBoxLayout, QLabel
+    QFrame, QVBoxLayout, QHBoxLayout, QLabel, QPushButton
 )
 
 from navigation import ROOT
@@ -42,10 +42,22 @@ class MapView(QGraphicsView):
         self.buffer_item = None
         self.svg = None
 
-        self._init_legend()
+        self._init_overlays()
         self.load_floor('ground')
 
-    def _init_legend(self) -> None:
+    def _init_overlays(self) -> None:
+        # 1. Floating Coordinates Pill (top-left, ON by default)
+        self.coord_pill = QFrame(self)
+        self.coord_pill.setObjectName('coord_pill')
+        coord_layout = QHBoxLayout(self.coord_pill)
+        coord_layout.setContentsMargins(10, 5, 10, 5)
+        self.coord_label = QLabel('')
+        self.coord_label.setObjectName('caption')
+        self.coord_label.setTextFormat(Qt.TextFormat.PlainText)
+        coord_layout.addWidget(self.coord_label)
+        self.coord_pill.setVisible(True)
+
+        # 2. Floating Map Legend (bottom-right, ON by default)
         self.legend_card = QFrame(self)
         self.legend_card.setObjectName('legend_card')
         layout = QVBoxLayout(self.legend_card)
@@ -72,7 +84,7 @@ class MapView(QGraphicsView):
             dot.setFixedSize(12, 12)
             if ring_only:
                 dot.setStyleSheet(
-                    f'background: rgba(0, 151, 167, 25); border: 2px solid {color}; border-radius: 6px;'
+                    f'background: rgba(30, 107, 123, 25); border: 2px solid {color}; border-radius: 6px;'
                 )
             else:
                 dot.setStyleSheet(f'background: {color}; border: 1.5px solid #FFFFFF; border-radius: 6px;')
@@ -84,23 +96,53 @@ class MapView(QGraphicsView):
             layout.addLayout(row)
 
         self.legend_card.adjustSize()
-        self.legend_card.setVisible(False)
+        self.legend_card.setVisible(True)
+
+        # 3. Dismissible Controls Notification Banner (bottom-left)
+        self.notif_banner = QFrame(self)
+        self.notif_banner.setObjectName('notif_banner')
+        notif_layout = QHBoxLayout(self.notif_banner)
+        notif_layout.setContentsMargins(12, 6, 8, 6)
+        notif_layout.setSpacing(8)
+        notif_text = QLabel('Controls: WASD / arrows walk | Drag pan | Scroll zoom | E change floor')
+        notif_text.setObjectName('caption')
+        notif_layout.addWidget(notif_text)
+        close_btn = QPushButton('x')
+        close_btn.setObjectName('close_btn')
+        close_btn.setToolTip('Dismiss controls tip')
+        close_btn.clicked.connect(lambda: self.notif_banner.setVisible(False))
+        notif_layout.addWidget(close_btn)
+        self.notif_banner.adjustSize()
+        self.notif_banner.setVisible(True)
+
+    def set_coords_text(self, text: str) -> None:
+        self.coord_label.setText(text)
+        self.coord_pill.adjustSize()
+        self._position_overlays()
+
+    def set_coords_visible(self, visible: bool) -> None:
+        self.coord_pill.setVisible(visible)
+        self._position_overlays()
 
     def set_legend_visible(self, visible: bool) -> None:
         self.legend_card.setVisible(visible)
-        self._position_legend()
+        self._position_overlays()
 
-    def _position_legend(self) -> None:
-        if not hasattr(self, 'legend_card'):
-            return
-        margin = 14
-        x = max(margin, self.width() - self.legend_card.width() - margin)
-        y = max(margin, self.height() - self.legend_card.height() - margin)
-        self.legend_card.move(x, y)
+    def _position_overlays(self) -> None:
+        margin = 12
+        if hasattr(self, 'coord_pill'):
+            self.coord_pill.move(margin, margin)
+        if hasattr(self, 'legend_card'):
+            x = max(margin, self.width() - self.legend_card.width() - margin)
+            y = max(margin, self.height() - self.legend_card.height() - margin)
+            self.legend_card.move(x, y)
+        if hasattr(self, 'notif_banner'):
+            y = max(margin, self.height() - self.notif_banner.height() - margin)
+            self.notif_banner.move(margin, y)
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
-        self._position_legend()
+        self._position_overlays()
 
     # =========================================================================
     # Floor Rendering and Label Layout
@@ -185,7 +227,6 @@ class MapView(QGraphicsView):
 
         self.network_item = None
 
-        # Soft halo under the player silhouette for clear visibility
         halo_color = QColor(PLAYER_COLOR)
         halo_color.setAlpha(45)
         self.player_halo_item = self.scene().addEllipse(
@@ -195,7 +236,6 @@ class MapView(QGraphicsView):
 
         person = QPainterPath()
         person.addEllipse(QRectF(-0.9, -8, 1.8, 1.8))
-        # Feet sit at the actual player coordinate; overlapping parts form one silhouette.
         for x, y, width, height, radius in (
             (-1.8, -5.9, 3.6, 2.1, 0.9),
             (-1.0, -5.0, 2.0, 3.0, 0.3),
@@ -312,7 +352,6 @@ class MapView(QGraphicsView):
         for xy in points[1:]:
             path.lineTo(QPointF(*xy))
 
-        # Soft halo underneath route line for crisp legibility
         halo_color = QColor(color)
         halo_color.setAlpha(45)
         halo_pen = QPen(halo_color, width * 2.1)
