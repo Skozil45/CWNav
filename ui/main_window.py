@@ -230,7 +230,8 @@ class Window(QMainWindow):
         self.last_nearest_rows = rows
 
     def find_nearest_place(self) -> None:
-        self.refresh_nearest_list()
+        if self.sidebar.active_tab == 1:
+            self.refresh_nearest_list()
         category = self.sidebar.route_category.currentText()
         place, distance = self.player.nearest_place(category)
         if place is None:
@@ -295,7 +296,7 @@ class Window(QMainWindow):
             self.player.move(dx, dy, elapsed, self.speed.value())
             if self.player.xy != before:
                 self.view.update_player()
-                if now - self.last_detail_refresh >= 0.1 or self.player.target is None:
+                if now - self.last_detail_refresh >= 0.25 or self.player.target is None:
                     self.refresh()
 
     def refresh(self, *_) -> None:
@@ -336,7 +337,8 @@ class Window(QMainWindow):
         else:
             self.sidebar.set_route_visible(False)
 
-        self.refresh_nearest_list()
+        if self.sidebar.active_tab == 1:
+            self.refresh_nearest_list()
 
         results, radius = self.model.nearby(
             self.player.xy,
