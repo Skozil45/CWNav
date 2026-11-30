@@ -152,6 +152,19 @@ class MapView(QGraphicsView):
         self.viewport().setMask(QRegion(path.toFillPolygon().toPolygon()))
         self._position_overlays()
 
+    def drawBackground(self, painter: QPainter, rect: QRectF) -> None:
+        painter.fillRect(rect, QColor('#E6EBEF'))
+        step = 20
+        left = int(rect.left()) - (int(rect.left()) % step)
+        top = int(rect.top()) - (int(rect.top()) % step)
+        pen = QPen(QColor('#D7DFE5'), 1)
+        pen.setCosmetic(True)
+        painter.setPen(pen)
+        for x in range(left, int(rect.right()) + step, step):
+            painter.drawLine(x, int(rect.top()), x, int(rect.bottom()) + 1)
+        for y in range(top, int(rect.bottom()) + step, step):
+            painter.drawLine(int(rect.left()), y, int(rect.right()) + 1, y)
+
     # =========================================================================
     # Floor Rendering and Label Layout
     # =========================================================================
