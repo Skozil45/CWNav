@@ -1,7 +1,6 @@
 import time
 from PySide6.QtCore import Qt, QTimer, QSize
 from PySide6.QtGui import QIcon
-from PySide6.QtSvgWidgets import QSvgWidget
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel,
     QPushButton, QComboBox, QDoubleSpinBox, QSplitter, QCheckBox,
@@ -12,7 +11,7 @@ from navigation import FLOORS, Model, Player
 from ui.map_view import MapView
 from ui.sidebar_panel import SidebarPanel
 from ui.styles import (
-    CIPUTRA_LOGO_ICON, ZOOM_IN_ICON, ZOOM_OUT_ICON, RESET_ICON,
+    ZOOM_IN_ICON, ZOOM_OUT_ICON, RESET_ICON,
     apply_card_shadow
 )
 
@@ -61,8 +60,8 @@ class Window(QMainWindow):
     def _init_ui(self) -> None:
         root = QWidget()
         layout = QHBoxLayout(root)
-        layout.setContentsMargins(10, 10, 10, 10)
-        layout.setSpacing(10)
+        layout.setContentsMargins(18, 16, 18, 16)
+        layout.setSpacing(14)
 
         splitter = QSplitter()
         layout.addWidget(splitter, 1)
@@ -74,17 +73,12 @@ class Window(QMainWindow):
         # Right Map Workspace
         map_panel = QWidget()
         map_layout = QVBoxLayout(map_panel)
-        map_layout.setContentsMargins(2, 0, 0, 0)
-        map_layout.setSpacing(8)
+        map_layout.setContentsMargins(4, 0, 0, 0)
+        map_layout.setSpacing(10)
 
-        # Workspace Header (Ciputra World Logo + Title + Route Preference)
+        # Workspace Header (Mall Title + Route Preference)
         map_header = QHBoxLayout()
-        map_header.setSpacing(10)
-
-        cw_logo = QSvgWidget(CIPUTRA_LOGO_ICON)
-        cw_logo.setFixedSize(26, 26)
-        cw_logo.setStyleSheet('background: transparent;')
-        map_header.addWidget(cw_logo)
+        map_header.setSpacing(12)
 
         mall_title = QLabel('Ciputra World Surabaya')
         mall_title.setObjectName('mall_title')
@@ -155,7 +149,7 @@ class Window(QMainWindow):
             btn = QPushButton()
             btn.setObjectName('icon_btn')
             btn.setIcon(QIcon(icon_path))
-            btn.setIconSize(QSize(16, 16))
+            btn.setIconSize(QSize(20, 20))
             btn.setToolTip(tooltip)
             btn.setAccessibleName(tooltip)
             btn.clicked.connect(action)
@@ -177,6 +171,7 @@ class Window(QMainWindow):
         speed_label = QLabel('Speed')
         speed_label.setObjectName('caption')
         self.speed = QDoubleSpinBox()
+        self.speed.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.speed.setRange(0.5, 20.0)
         self.speed.setSingleStep(0.5)
         self.speed.setDecimals(1)
@@ -299,25 +294,34 @@ class Window(QMainWindow):
         p = self.destination
 
         if p:
+            info_lines = [f'Floor: {FLOORS[p.floor]}']
+            if p.unit:
+                info_lines.append(f'Unit: {p.unit}')
+
             if not p.entrance:
                 reason = self.model.data.get('unsupported', {}).get(p.id, 'Entrance not mapped.')
-                message = f'{p.title}\n{FLOORS[p.floor]} | Routing unavailable: {reason}'
+                summary = f'{p.title}\n{p.category} | Unavailable'
+                info_lines.append(f'Status: {reason}')
             else:
                 path, remaining = self.player.route(p.entrance)
                 if not path:
-                    message = f'{p.title}\nNo connected route from your position.'
+                    summary = f'{p.title}\n{p.category} | No route'
                 elif remaining < 0.2:
-                    message = f'{p.title}\nArrived at destination.'
+                    summary = f'{p.title}\n{p.category} | Arrived'
                 else:
+                    summary = f'{p.title}\n{p.category} | {remaining:.1f} m'
                     total = self.total_distance if self.total_distance is not None else remaining
-                    message = f'{p.title}\n{remaining:.1f} m left (of {total:.1f} m)'
+                    info_lines.append(f'Initial: {total:.1f} m')
                     transitions = [
                         c['name'] for c in self.model.data['connectors']
                         if any({a, b} == {c['a'], c['b']} for a, b in zip(path, path[1:]))
                     ]
                     if transitions:
-                        message += '\nVia ' + ', '.join(transitions) + ' (press E)'
-            self.sidebar.route_label.setText(message)
+                        info_lines.append('Via: ' + ', '.join(transitions) + ' (press E)')
+
+            self.sidebar.route_label.setText(summary)
+            self.sidebar.route_details.setText('\n'.join(info_lines))
+            self.sidebar.route_details.setVisible(self.sidebar.more_info_btn.isChecked())
             self.sidebar.set_route_visible(True)
         else:
             self.sidebar.set_route_visible(False)
