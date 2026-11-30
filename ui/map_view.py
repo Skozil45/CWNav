@@ -1,6 +1,6 @@
 import xml.etree.ElementTree as ET
 
-from PySide6.QtCore import Qt, QPoint, QPointF, QRectF, QSize
+from PySide6.QtCore import Qt, QPoint, QPointF, QRectF, QSize, QTimer
 from PySide6.QtGui import (
     QColor, QPainter, QPainterPath, QPen, QBrush, QImage,
     QPixmap, QFont, QFontMetricsF, QRegion, QIcon
@@ -25,7 +25,11 @@ class MapView(QGraphicsView):
         self.window = window
         self.setScene(QGraphicsScene(self))
         self.setRenderHint(QPainter.RenderHint.Antialiasing)
+        self.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         self.setViewportUpdateMode(QGraphicsView.ViewportUpdateMode.MinimalViewportUpdate)
+        self._quality_timer = QTimer(self)
+        self._quality_timer.setSingleShot(True)
+        self._quality_timer.timeout.connect(lambda: self._set_fast_render(False))
         self.setOptimizationFlag(QGraphicsView.OptimizationFlag.DontAdjustForAntialiasing, True)
         self.setOptimizationFlag(QGraphicsView.OptimizationFlag.DontSavePainterState, True)
         self.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
@@ -188,16 +192,16 @@ class MapView(QGraphicsView):
             if not renderer.isValid():
                 raise ValueError(f'Invalid SVG: {filename}')
 
-            image = QImage(1260, 900, QImage.Format.Format_ARGB32_Premultiplied)
+            image = QImage(2100, 1500, QImage.Format.Format_ARGB32_Premultiplied)
             image.fill(Qt.GlobalColor.transparent)
             painter = QPainter(image)
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-            renderer.render(painter, QRectF(0, 0, 1260, 900))
+            renderer.render(painter, QRectF(0, 0, 2100, 1500))
             painter.end()
 
             item = QGraphicsPixmapItem(QPixmap.fromImage(image))
-            item.setScale(1 / 3)
-            item.setTransformationMode(Qt.TransformationMode.FastTransformation)
+            item.setScale(0.2)
+            item.setTransformationMode(Qt.TransformationMode.SmoothTransformation)
             self.scene().addItem(item)
             self.floor_items[floor] = item
 
@@ -225,12 +229,12 @@ class MapView(QGraphicsView):
             renderer = QSvgRenderer(ET.tostring(structure))
             image.fill(Qt.GlobalColor.transparent)
             painter = QPainter(image)
-            renderer.render(painter, QRectF(0, 0, 1260, 900))
+            renderer.render(painter, QRectF(0, 0, 2100, 1500))
             painter.end()
 
             outline = QGraphicsPixmapItem(QPixmap.fromImage(image))
-            outline.setScale(1 / 3)
-            outline.setTransformationMode(Qt.TransformationMode.FastTransformation)
+            outline.setScale(0.2)
+            outline.setTransformationMode(Qt.TransformationMode.SmoothTransformation)
             outline.setZValue(0.1)
             self.scene().addItem(outline)
             self.structure_items[floor] = outline
@@ -310,8 +314,8 @@ class MapView(QGraphicsView):
             label.setToolTip(title + (f'\nUnit {units}' if units else '') + '\nPosition inferred from the source map and directory')
             samples = [
                 artwork.pixelColor(
-                    max(0, min(artwork.width() - 1, int((center.x() + dx) * 3))),
-                    max(0, min(artwork.height() - 1, int((center.y() + dy) * 3)))
+                    max(0, min(artwork.width() - 1, int((center.x() + dx) * 5))),
+                    max(0, min(artwork.height() - 1, int((center.y() + dy) * 5)))
                 ).lightnessF()
                 for dx, dy in ((0, 0), (-1, -1), (1, 1), (-1, 1), (1, -1))
             ]
@@ -335,7 +339,28 @@ class MapView(QGraphicsView):
         if 0.5 <= current * factor <= 30:
             self.scale(factor, factor)
 
+    def _set_fast_render(self, fast: bool) -> None:
+        """Drop smooth filtering during active drag/zoom, then restore sharp quality."""
+        mode = Qt.TransformationMode.FastTransformation if fast else Qt.TransformationMode.SmoothTransformation
+        self.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, not fast)
+        for group in (self.floor_items, self.structure_items):
+            for item in group.values():
+                item.setTransformationMode(mode)
+        if fast:
+            self._quality_timer.start(140)
+
+    def mousePressEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._set_fast_render(True)
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event) -> None:
+        if event.buttons() & Qt.MouseButton.LeftButton:
+            self._quality_timer.start(140)
+        super().mouseMoveEvent(event)
+
     def wheelEvent(self, event) -> None:
+        self._set_fast_render(True)
         self.zoom(1.2 if event.angleDelta().y() > 0 else 1 / 1.2)
         event.accept()
 
