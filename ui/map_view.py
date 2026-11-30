@@ -43,6 +43,8 @@ class MapView(QGraphicsView):
         self.svg = None
 
         self._init_overlays()
+        # Preload both floors up front while the splash screen is visible
+        self.load_floor('first')
         self.load_floor('ground')
 
     def _init_overlays(self) -> None:
@@ -55,7 +57,7 @@ class MapView(QGraphicsView):
         self.coord_label.setObjectName('caption')
         self.coord_label.setTextFormat(Qt.TextFormat.PlainText)
         coord_layout.addWidget(self.coord_label)
-        self.coord_pill.setVisible(True)
+        self.coord_pill.setVisible(False)
 
         # 2. Floating Map Legend (bottom-right, ON by default)
         self.legend_card = QFrame(self)
@@ -96,7 +98,7 @@ class MapView(QGraphicsView):
             layout.addLayout(row)
 
         self.legend_card.adjustSize()
-        self.legend_card.setVisible(True)
+        self.legend_card.setVisible(False)
 
         # 3. Dismissible Controls Notification Banner (bottom-left)
         self.notif_banner = QFrame(self)
