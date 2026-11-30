@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (
 from navigation import CATEGORIES
 from ui.styles import (
     RAIL_LOGO_ICON, SEARCH_ICON, NEAREST_ICON, NEARBY_ICON,
-    UnderlineItemDelegate, apply_card_shadow
+    style_combo, apply_card_shadow
 )
 
 
@@ -136,7 +136,7 @@ class SidebarPanel(QWidget):
         sp_layout.addWidget(self.stores, 1)
         self.pages.addWidget(search_page)
 
-        # Page 1: Nearest by Walking Route
+        # Page 1: Nearest by Walking Route (sorted nearest -> farthest list)
         nearest_page = QWidget()
         nearest_page.setStyleSheet('background: transparent;')
         np_layout = QVBoxLayout(nearest_page)
@@ -145,26 +145,25 @@ class SidebarPanel(QWidget):
         np_layout.addWidget(self._section_title('Nearest by walking route'))
 
         self.route_category = QComboBox()
-        self.route_category.setItemDelegate(UnderlineItemDelegate(self.route_category))
-        self.route_category.view().setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.route_category.addItems(CATEGORIES)
         self.route_category.setCurrentText('Dining')
         self.route_category.setAccessibleName('Category for shortest walking route')
+        style_combo(self.route_category)
         np_layout.addWidget(self.route_category)
 
-        self.find_nearest = QPushButton('Find nearest')
+        self.find_nearest = QPushButton('Select nearest')
         self.find_nearest.setObjectName('primary_btn')
         self.find_nearest.clicked.connect(self.window.find_nearest_place)
         np_layout.addWidget(self.find_nearest)
 
-        self.nearest_status = self._label('')
-        self.nearest_status.setObjectName('caption')
-        self.nearest_status.setVisible(False)
-        np_layout.addWidget(self.nearest_status)
-        np_layout.addStretch()
+        self.nearest_list = QListWidget()
+        self.nearest_list.setAccessibleName('Destinations sorted from nearest to farthest')
+        self.nearest_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.nearest_list.setWordWrap(True)
+        np_layout.addWidget(self.nearest_list, 1)
         self.pages.addWidget(nearest_page)
 
-        # Page 2: Nearby on Your Floor (Buffer Analysis)
+        # Page 2: Nearby on Your Floor (Buffer Analysis, clean list without header)
         nearby_page = QWidget()
         nearby_page.setStyleSheet('background: transparent;')
         nb_layout = QVBoxLayout(nearby_page)
@@ -173,11 +172,10 @@ class SidebarPanel(QWidget):
         nb_layout.addWidget(self._section_title('Nearby on your floor'))
 
         self.category = QComboBox()
-        self.category.setItemDelegate(UnderlineItemDelegate(self.category))
-        self.category.view().setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.category.addItems(CATEGORIES)
         self.category.setAccessibleName('Facility category')
         self.category.setCurrentText('Dining')
+        style_combo(self.category)
         nb_layout.addWidget(self.category)
 
         radius_row = QHBoxLayout()
@@ -193,22 +191,11 @@ class SidebarPanel(QWidget):
         radius_row.addWidget(self.radius)
         nb_layout.addLayout(radius_row)
 
-        nearby_box = QVBoxLayout()
-        nearby_box.setSpacing(0)
-
-        self.near_status = QLabel('')
-        self.near_status.setObjectName('near_header')
-        self.near_status.setTextFormat(Qt.TextFormat.PlainText)
-        nearby_box.addWidget(self.near_status)
-
         self.nearby_list = QListWidget()
-        self.nearby_list.setObjectName('nearby_list')
         self.nearby_list.setAccessibleName('Nearby facilities; Enter selects a destination')
         self.nearby_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.nearby_list.setWordWrap(True)
-        nearby_box.addWidget(self.nearby_list, 1)
-
-        nb_layout.addLayout(nearby_box, 1)
+        nb_layout.addWidget(self.nearby_list, 1)
         self.pages.addWidget(nearby_page)
 
         shell_layout.addWidget(self.drawer_widget, 1)
@@ -223,6 +210,9 @@ class SidebarPanel(QWidget):
         self.search.textChanged.connect(self.window.filter_stores)
         self.stores.itemClicked.connect(self.window.select_item)
         self.stores.itemActivated.connect(self.window.select_item)
+        self.nearest_list.itemClicked.connect(self.window.select_item)
+        self.nearest_list.itemActivated.connect(self.window.select_item)
+        self.route_category.currentTextChanged.connect(self.window.refresh_nearest_list)
         self.nearby_list.itemClicked.connect(self.window.select_item)
         self.nearby_list.itemActivated.connect(self.window.select_item)
         self.category.currentTextChanged.connect(self.window.refresh)
