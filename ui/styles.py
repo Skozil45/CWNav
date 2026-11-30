@@ -3,15 +3,21 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QGraphicsDropShadowEffect, QWidget
 
 ASSETS_DIR = Path(__file__).resolve().parent / 'assets'
+LOGO_ICON = (ASSETS_DIR / 'cwnav_logo.svg').as_posix()
 CHECK_ICON = (ASSETS_DIR / 'check.svg').as_posix()
 ARROW_DOWN_ICON = (ASSETS_DIR / 'arrow_down.svg').as_posix()
 ARROW_UP_ICON = (ASSETS_DIR / 'arrow_up.svg').as_posix()
+SEARCH_ICON = (ASSETS_DIR / 'icon_search.svg').as_posix()
+NEAREST_ICON = (ASSETS_DIR / 'icon_nearest.svg').as_posix()
+NEARBY_ICON = (ASSETS_DIR / 'icon_nearby.svg').as_posix()
 
 # Soft-UI / Neumorphic Palette Tokens
 ACCENT = '#0097A7'
 ACCENT_HOVER = '#00ACC1'
 ACCENT_DEEP = '#00838F'
+ACCENT_TEXT = '#006064'
 ACCENT_TINT = '#E0F4F7'
+ACCENT_SOFT = '#D8F1F5'
 
 BG = '#ECEFF1'
 SURFACE = '#FFFFFF'
@@ -32,11 +38,11 @@ GRAPH_COLOR = '#78909C'
 
 def apply_card_shadow(
     widget: QWidget,
-    blur: int = 14,
-    y_offset: int = 3,
-    alpha: int = 18
+    blur: int = 12,
+    y_offset: int = 2,
+    alpha: int = 16
 ) -> None:
-    """Attach a subtle drop shadow to give a raised soft-UI card effect."""
+    """Attach a subtle drop shadow to static card containers (never on QGraphicsView)."""
     shadow = QGraphicsDropShadowEffect(widget)
     shadow.setBlurRadius(blur)
     shadow.setOffset(0, y_offset)
@@ -55,73 +61,84 @@ QMainWindow {{
     background: {BG};
 }}
 
+/* Left Cyan Navigation Rail */
+QFrame#nav_rail {{
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #26C6DA, stop:1 #0097A7);
+    border-radius: 16px;
+}}
+QToolButton#rail_btn {{
+    background: transparent;
+    border: none;
+    border-radius: 12px;
+    padding: 10px 6px;
+    color: #E0F7FA;
+    font-size: 11px;
+    font-weight: 600;
+}}
+QToolButton#rail_btn:hover {{
+    background: rgba(255, 255, 255, 0.18);
+    color: #FFFFFF;
+}}
+QToolButton#rail_btn:checked {{
+    background: rgba(255, 255, 255, 0.28);
+    color: #FFFFFF;
+}}
+
 /* Raised card containers */
-QFrame#card {{
+QFrame#card, QFrame#route_card {{
     background: {SURFACE};
     border: 1px solid {CARD_BORDER};
     border-radius: 14px;
-}}
-QFrame#card QWidget {{
-    background: transparent;
 }}
 QFrame#toolbar_card {{
     background: {SURFACE};
     border: 1px solid {CARD_BORDER};
     border-radius: 12px;
 }}
-QFrame#toolbar_card QWidget {{
-    background: transparent;
+QFrame#legend_card {{
+    background: rgba(255, 255, 255, 242);
+    border: 1px solid {BORDER};
+    border-radius: 12px;
 }}
 
-/* Typography */
-QLabel#title {{
-    font-size: 26px;
-    font-weight: 700;
-    color: {ACCENT};
+/* Labels inside cards stay transparent without clobbering buttons */
+QLabel {{
     background: transparent;
 }}
-QLabel#subtitle {{
-    font-size: 13px;
-    font-weight: 500;
-    color: {TEXT_SECONDARY};
-    background: transparent;
+QLabel#mall_title {{
+    font-size: 19px;
+    font-weight: 700;
+    color: {TEXT_PRIMARY};
+}}
+QLabel#section_title {{
+    font-size: 14px;
+    font-weight: 700;
+    color: {TEXT_PRIMARY};
 }}
 QLabel#heading {{
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 700;
-    color: {TEXT_SECONDARY};
-    letter-spacing: 0.4px;
-    background: transparent;
+    color: {ACCENT_TEXT};
+    letter-spacing: 0.6px;
 }}
 QLabel#caption {{
     font-size: 12px;
     color: {TEXT_SECONDARY};
-    background: transparent;
+}}
+QLabel#pos_pill {{
+    background: {SURFACE};
+    border: 1px solid {CARD_BORDER};
+    border-radius: 10px;
+    padding: 4px 10px;
+    font-size: 12px;
+    color: {TEXT_SECONDARY};
 }}
 QLabel#route_box {{
     background: {SURFACE_ALT};
     border: 1px solid {CARD_BORDER};
     border-radius: 10px;
-    padding: 10px 12px;
+    padding: 9px 11px;
     color: {TEXT_PRIMARY};
-}}
-
-/* Accordion headers */
-QToolButton#accordion {{
-    background: {SURFACE_ALT};
-    border: 1px solid {CARD_BORDER};
-    border-radius: 10px;
-    padding: 8px 12px;
-    font-weight: 600;
-    color: {TEXT_PRIMARY};
-    text-align: left;
-}}
-QToolButton#accordion:hover {{
-    background: {ACCENT_TINT};
-    border-color: {ACCENT};
-}}
-QToolButton#accordion:focus {{
-    border: 1.5px solid {ACCENT};
 }}
 
 /* Buttons */
@@ -129,15 +146,15 @@ QPushButton {{
     background: {SURFACE};
     border: 1px solid {BORDER};
     border-radius: 10px;
-    padding: 7px 14px;
-    min-height: 18px;
+    padding: 6px 14px;
+    min-height: 20px;
     font-weight: 500;
     color: {TEXT_PRIMARY};
 }}
 QPushButton:hover {{
     background: {ACCENT_TINT};
     border-color: {ACCENT};
-    color: {ACCENT_DEEP};
+    color: {ACCENT_TEXT};
 }}
 QPushButton:pressed {{
     background: #CCEBF0;
@@ -147,36 +164,44 @@ QPushButton:disabled {{
     background: #F1F4F6;
     border-color: {CARD_BORDER};
 }}
+QPushButton:checked {{
+    background: {ACCENT_SOFT};
+    border: 1.5px solid {ACCENT};
+    color: {ACCENT_TEXT};
+    font-weight: 600;
+}}
 
+/* Primary action button (dark teal text on soft cyan pill) */
 QPushButton#primary_btn {{
-    background: {ACCENT};
-    color: {SURFACE};
-    border: 1px solid {ACCENT};
+    background: {ACCENT_SOFT};
+    color: {ACCENT_TEXT};
+    border: 1.5px solid {ACCENT};
     border-radius: 10px;
-    padding: 8px 16px;
+    padding: 7px 16px;
     font-weight: 600;
 }}
 QPushButton#primary_btn:hover {{
-    background: {ACCENT_HOVER};
-    border-color: {ACCENT_HOVER};
-    color: {SURFACE};
+    background: #C2EBF0;
+    border-color: {ACCENT_DEEP};
+    color: #004D54;
 }}
 QPushButton#primary_btn:pressed {{
-    background: {ACCENT_DEEP};
-    border-color: {ACCENT_DEEP};
+    background: #A9E2EA;
 }}
 QPushButton#primary_btn:disabled {{
-    background: #CFD8DC;
-    border-color: #CFD8DC;
-    color: #FFFFFF;
+    background: #EDF1F3;
+    border-color: {CARD_BORDER};
+    color: {TEXT_MUTED};
 }}
 
 QPushButton#ghost_btn {{
     background: {SURFACE_ALT};
     color: {TEXT_SECONDARY};
     border: 1px solid {BORDER};
-    border-radius: 10px;
-    padding: 7px 14px;
+    border-radius: 8px;
+    padding: 4px 10px;
+    min-height: 16px;
+    font-size: 12px;
     font-weight: 500;
 }}
 QPushButton#ghost_btn:hover {{
@@ -191,7 +216,7 @@ QLineEdit {{
     border: 1px solid {BORDER};
     border-radius: 10px;
     padding: 7px 12px;
-    min-height: 18px;
+    min-height: 20px;
     color: {TEXT_PRIMARY};
 }}
 QLineEdit:focus {{
@@ -203,14 +228,15 @@ QPushButton:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus, QListW
     border: 1.5px solid {ACCENT};
 }}
 
-/* ComboBox */
+/* Unified ComboBox across all panels */
 QComboBox {{
     background: {SURFACE_ALT};
     border: 1px solid {BORDER};
-    border-radius: 9px;
-    padding: 5px 28px 5px 10px;
-    min-height: 20px;
+    border-radius: 10px;
+    padding: 5px 30px 5px 12px;
+    min-height: 22px;
     color: {TEXT_PRIMARY};
+    font-weight: 500;
 }}
 QComboBox:hover {{
     border-color: {ACCENT};
@@ -218,9 +244,9 @@ QComboBox:hover {{
 }}
 QComboBox::drop-down {{
     subcontrol-origin: padding;
-    subcontrol-position: top right;
-    width: 24px;
-    border-left: 1px solid {CARD_BORDER};
+    subcontrol-position: center right;
+    width: 26px;
+    border: none;
     background: transparent;
 }}
 QComboBox::down-arrow {{
@@ -231,9 +257,10 @@ QComboBox::down-arrow {{
 QComboBox QAbstractItemView {{
     background: {SURFACE};
     border: 1px solid {BORDER};
-    border-radius: 8px;
+    border-radius: 10px;
+    padding: 4px;
     selection-background-color: {ACCENT_TINT};
-    selection-color: {ACCENT_DEEP};
+    selection-color: {ACCENT_TEXT};
     outline: none;
 }}
 
@@ -241,13 +268,11 @@ QComboBox QAbstractItemView {{
 QSpinBox, QDoubleSpinBox {{
     background: {SURFACE_ALT};
     border: 1px solid {BORDER};
-    border-radius: 9px;
-    padding-right: 22px;
-    padding-left: 10px;
-    padding-top: 4px;
-    padding-bottom: 4px;
-    min-height: 20px;
+    border-radius: 10px;
+    padding: 5px 24px 5px 10px;
+    min-height: 22px;
     color: {TEXT_PRIMARY};
+    font-weight: 500;
 }}
 QSpinBox:hover, QDoubleSpinBox:hover {{
     border-color: {ACCENT};
@@ -256,7 +281,7 @@ QSpinBox:hover, QDoubleSpinBox:hover {{
 QSpinBox::up-button, QDoubleSpinBox::up-button {{
     subcontrol-origin: padding;
     subcontrol-position: top right;
-    width: 20px;
+    width: 22px;
     border-left: 1px solid {CARD_BORDER};
     border-bottom: 1px solid {CARD_BORDER};
     background: transparent;
@@ -272,7 +297,7 @@ QSpinBox::up-arrow, QDoubleSpinBox::up-arrow {{
 QSpinBox::down-button, QDoubleSpinBox::down-button {{
     subcontrol-origin: padding;
     subcontrol-position: bottom right;
-    width: 20px;
+    width: 22px;
     border-left: 1px solid {CARD_BORDER};
     background: transparent;
 }}
@@ -290,11 +315,11 @@ QListWidget {{
     background: {SURFACE_ALT};
     border: 1px solid {CARD_BORDER};
     border-radius: 10px;
-    padding: 3px;
+    padding: 4px;
     outline: none;
 }}
 QListWidget::item {{
-    padding: 7px 9px;
+    padding: 8px 10px;
     border-bottom: 1px solid #EAEFF2;
     border-radius: 6px;
 }}
@@ -303,7 +328,7 @@ QListWidget::item:hover {{
 }}
 QListWidget::item:selected {{
     background: {ACCENT_TINT};
-    color: {ACCENT_DEEP};
+    color: {ACCENT_TEXT};
 }}
 
 /* Nearby results unified card header & list */
@@ -327,7 +352,7 @@ QListWidget#nearby_list {{
 /* Map graphics view & scroll */
 QGraphicsView {{
     background: {SURFACE};
-    border: 1px solid {CARD_BORDER};
+    border: 1px solid {BORDER};
     border-radius: 14px;
 }}
 QScrollArea {{
@@ -410,6 +435,6 @@ QCheckBox::indicator:checked:hover {{
 /* Splitter handle */
 QSplitter::handle {{
     background: transparent;
-    width: 6px;
+    width: 8px;
 }}
 '''
