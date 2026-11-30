@@ -12,7 +12,7 @@ from ui.map_view import MapView
 from ui.sidebar_panel import SidebarPanel
 from ui.styles import (
     ZOOM_IN_ICON, ZOOM_OUT_ICON, RESET_ICON,
-    UnderlineItemDelegate, apply_card_shadow
+    style_combo, apply_card_shadow
 )
 
 
@@ -38,6 +38,7 @@ class Window(QMainWindow):
         self.viewed_floor = 'ground'
         self.last_time = time.monotonic()
         self.last_results = None
+        self.last_nearest_rows = None
         self.last_detail_refresh = 0.0
 
         # Build UI layout
@@ -63,39 +64,15 @@ class Window(QMainWindow):
         layout.setContentsMargins(18, 16, 18, 16)
         layout.setSpacing(14)
 
-        # Left Rail + Collapsible Mode Drawer (direct layout so map expands when closed)
+        # Left Rail + Collapsible Mode Drawer
         self.sidebar = SidebarPanel(self)
         layout.addWidget(self.sidebar)
 
-        # Right Map Workspace
+        # Right Map Workspace (starts directly with toolbar + map)
         map_panel = QWidget()
         map_layout = QVBoxLayout(map_panel)
         map_layout.setContentsMargins(0, 0, 0, 0)
         map_layout.setSpacing(10)
-
-        # Workspace Header (Mall Title + Route Preference)
-        map_header = QHBoxLayout()
-        map_header.setSpacing(12)
-
-        mall_title = QLabel('Ciputra World Surabaya')
-        mall_title.setObjectName('mall_title')
-        map_header.addWidget(mall_title)
-
-        map_header.addStretch()
-
-        transport_label = QLabel('Route')
-        transport_label.setObjectName('caption')
-        self.transport = QComboBox()
-        self.transport.setItemDelegate(UnderlineItemDelegate(self.transport))
-        self.transport.view().setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.transport.addItems(['Any connection', 'Lifts only', 'Escalators only'])
-        self.transport.setAccessibleName('Route transport preference')
-        transport_label.setBuddy(self.transport)
-        self.transport.currentIndexChanged.connect(self.change_transport)
-        map_header.addWidget(transport_label)
-        map_header.addWidget(self.transport)
-
-        map_layout.addLayout(map_header)
 
         # Floating Map Toolbar Card
         toolbar_card = QFrame()
@@ -106,16 +83,11 @@ class Window(QMainWindow):
         toolbar.setSpacing(10)
 
         self.floor = QComboBox()
-        self.floor.setItemDelegate(UnderlineItemDelegate(self.floor))
-        self.floor.view().setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.floor.addItems(list(FLOORS.values()))
         self.floor.setAccessibleName('Viewed floor; does not move player')
         self.floor.currentIndexChanged.connect(self.change_floor)
+        style_combo(self.floor)
         toolbar.addWidget(self.floor)
-
-        follow = QPushButton('Go to Player')
-        follow.clicked.connect(self.show_player)
-        toolbar.addWidget(follow)
 
         self.map_picture = QCheckBox('Map')
         self.map_picture.setChecked(True)
@@ -131,12 +103,12 @@ class Window(QMainWindow):
         self.view = MapView(self)
 
         self.coords_check = QCheckBox('Coordinates')
-        self.coords_check.setChecked(True)
+        self.coords_check.setChecked(False)
         self.coords_check.toggled.connect(self.view.set_coords_visible)
         toolbar.addWidget(self.coords_check)
 
         self.legend_check = QCheckBox('Legend')
-        self.legend_check.setChecked(True)
+        self.legend_check.setChecked(False)
         self.legend_check.toggled.connect(self.view.set_legend_visible)
         toolbar.addWidget(self.legend_check)
 
@@ -164,11 +136,27 @@ class Window(QMainWindow):
         action_row = QHBoxLayout()
         action_row.setSpacing(10)
 
+        go_player = QPushButton('Go to Player')
+        go_player.clicked.connect(self.show_player)
+        action_row.addWidget(go_player)
+
         self.cross = QPushButton('Use floor connection (E)')
         self.cross.setObjectName('primary_btn')
         self.cross.clicked.connect(self.transition)
         action_row.addWidget(self.cross)
+
         action_row.addStretch()
+
+        transport_label = QLabel('Route')
+        transport_label.setObjectName('caption')
+        self.transport = QComboBox()
+        self.transport.addItems(['Any connection', 'Lifts only', 'Escalators only'])
+        self.transport.setAccessibleName('Route transport preference')
+        transport_label.setBuddy(self.transport)
+        self.transport.currentIndexChanged.connect(self.change_transport)
+        style_combo(self.transport)
+        action_row.addWidget(transport_label)
+        action_row.addWidget(self.transport)
 
         speed_label = QLabel('Speed')
         speed_label.setObjectName('caption')
@@ -217,17 +205,40 @@ class Window(QMainWindow):
         self.total_distance = self.player.route(self.destination.entrance)[1] if self.destination.entrance else None
         self.refresh()
 
+    def refresh_nearest_list(self, *_) -> None:
+        category = self.sidebar.route_category.currentText()
+        ranked = self.player.nearest_places(category)
+        rows = [(place.id, round(distance, 1)) for distance, place in ranked]
+        if rows == self.last_nearest_rows:
+            return
+
+        selected = self.sidebar.nearest_list.currentItem()
+        selected_id = selected.data(Qt.ItemDataRole.UserRole) if selected else None
+        self.sidebar.nearest_list.clear()
+
+        for distance, place in ranked:
+            item = QListWidgetItem(f'{place.title}\n{distance:.1f} m | {FLOORS[place.floor]}')
+            item.setData(Qt.ItemDataRole.UserRole, place.id)
+            self.sidebar.nearest_list.addItem(item)
+            if place.id == selected_id:
+                self.sidebar.nearest_list.setCurrentItem(item)
+
+        if not ranked:
+            item = QListWidgetItem(f'No reachable destination in {category}')
+            item.setFlags(Qt.ItemFlag.NoItemFlags)
+            self.sidebar.nearest_list.addItem(item)
+        self.last_nearest_rows = rows
+
     def find_nearest_place(self) -> None:
+        self.refresh_nearest_list()
         category = self.sidebar.route_category.currentText()
         place, distance = self.player.nearest_place(category)
         if place is None:
-            self.sidebar.nearest_status.setText(f'No reachable destination in {category}.')
-            self.sidebar.nearest_status.setVisible(True)
             return
         self.destination = place
         self.total_distance = distance
-        self.sidebar.nearest_status.setText(f'{place.title} - {distance:.1f} m')
-        self.sidebar.nearest_status.setVisible(True)
+        if self.sidebar.nearest_list.count() > 0:
+            self.sidebar.nearest_list.setCurrentRow(0)
         self.show_player()
         self.refresh()
         self.view.setFocus()
@@ -235,7 +246,6 @@ class Window(QMainWindow):
     def clear_destination(self) -> None:
         self.destination = None
         self.total_distance = None
-        self.sidebar.nearest_status.setVisible(False)
         self.refresh()
 
     def change_transport(self, index: int) -> None:
@@ -326,6 +336,8 @@ class Window(QMainWindow):
         else:
             self.sidebar.set_route_visible(False)
 
+        self.refresh_nearest_list()
+
         results, radius = self.model.nearby(
             self.player.xy,
             self.player.floor,
@@ -355,7 +367,6 @@ class Window(QMainWindow):
                 self.sidebar.nearby_list.addItem(item)
             self.last_results = rows
 
-        self.sidebar.near_status.setText(f'{FLOORS[self.player.floor]} | {len(results)} within {radius} m')
         connector = self.player.connector()
         self.cross.setEnabled(connector is not None)
         self.cross.setText(f"Use {connector.get('kind', 'escalator')} (E)" if connector else 'Use floor connection (E)')
