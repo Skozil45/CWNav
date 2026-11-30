@@ -25,7 +25,7 @@ class MapView(QGraphicsView):
         self.window = window
         self.setScene(QGraphicsScene(self))
         self.setRenderHint(QPainter.RenderHint.Antialiasing)
-        self.setViewportUpdateMode(QGraphicsView.ViewportUpdateMode.BoundingRectViewportUpdate)
+        self.setViewportUpdateMode(QGraphicsView.ViewportUpdateMode.MinimalViewportUpdate)
         self.setOptimizationFlag(QGraphicsView.OptimizationFlag.DontAdjustForAntialiasing, True)
         self.setOptimizationFlag(QGraphicsView.OptimizationFlag.DontSavePainterState, True)
         self.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
@@ -188,15 +188,15 @@ class MapView(QGraphicsView):
             if not renderer.isValid():
                 raise ValueError(f'Invalid SVG: {filename}')
 
-            image = QImage(2100, 1500, QImage.Format.Format_ARGB32_Premultiplied)
+            image = QImage(1260, 900, QImage.Format.Format_ARGB32_Premultiplied)
             image.fill(Qt.GlobalColor.transparent)
             painter = QPainter(image)
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-            renderer.render(painter, QRectF(0, 0, 2100, 1500))
+            renderer.render(painter, QRectF(0, 0, 1260, 900))
             painter.end()
 
             item = QGraphicsPixmapItem(QPixmap.fromImage(image))
-            item.setScale(0.2)
+            item.setScale(1 / 3)
             item.setTransformationMode(Qt.TransformationMode.FastTransformation)
             self.scene().addItem(item)
             self.floor_items[floor] = item
@@ -225,11 +225,11 @@ class MapView(QGraphicsView):
             renderer = QSvgRenderer(ET.tostring(structure))
             image.fill(Qt.GlobalColor.transparent)
             painter = QPainter(image)
-            renderer.render(painter, QRectF(0, 0, 2100, 1500))
+            renderer.render(painter, QRectF(0, 0, 1260, 900))
             painter.end()
 
             outline = QGraphicsPixmapItem(QPixmap.fromImage(image))
-            outline.setScale(0.2)
+            outline.setScale(1 / 3)
             outline.setTransformationMode(Qt.TransformationMode.FastTransformation)
             outline.setZValue(0.1)
             self.scene().addItem(outline)
@@ -310,8 +310,8 @@ class MapView(QGraphicsView):
             label.setToolTip(title + (f'\nUnit {units}' if units else '') + '\nPosition inferred from the source map and directory')
             samples = [
                 artwork.pixelColor(
-                    max(0, min(artwork.width() - 1, int((center.x() + dx) * 5))),
-                    max(0, min(artwork.height() - 1, int((center.y() + dy) * 5)))
+                    max(0, min(artwork.width() - 1, int((center.x() + dx) * 3))),
+                    max(0, min(artwork.height() - 1, int((center.y() + dy) * 3)))
                 ).lightnessF()
                 for dx, dy in ((0, 0), (-1, -1), (1, 1), (-1, 1), (1, -1))
             ]
