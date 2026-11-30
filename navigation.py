@@ -270,10 +270,12 @@ class Player:
                     b = self.model.nodes[other]['xy']
                     length = math.dist(a, b)
                     alignment = ((b[0] - a[0]) * dx + (b[1] - a[1]) * dy) / length
-                    options.append((alignment, other))
-                if not options or max(options)[0] < 0.35:
+                    # Avoid hijacking straight corridor movement into a short dead-end shop stub
+                    score = alignment - (0.05 if len(self.model.graph[other]) == 1 else 0.0)
+                    options.append((score, alignment, other))
+                if not options or max(options, key=lambda o: o[1])[1] < 0.35:
                     break
-                self.target = max(options)[1]
+                self.target = max(options)[2]
                 self.progress = 0
 
             a, b = self.model.nodes[self.node]['xy'], self.model.nodes[self.target]['xy']
