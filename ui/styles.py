@@ -109,6 +109,9 @@ QFrame#sidebar_shell {{
 }}
 QFrame#nav_rail {{
     background: {ACCENT};
+    border-radius: 15px;
+}}
+QFrame#nav_rail[open="true"] {{
     border-top-left-radius: 15px;
     border-bottom-left-radius: 15px;
     border-top-right-radius: 0px;
